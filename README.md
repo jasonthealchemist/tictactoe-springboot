@@ -1,7 +1,6 @@
 # TicTacToe Spring Boot WS
 
-Spring Boot 4 / Java 25 migration of the Java 8 TicTacToe WS. Data is stored in the directory configured by `tictactoe.data-dir` (default `./data`); set `TICTACTOE_DATA_DIR` to use another location. No database is required.
-
+Spring Boot 4 / Java 25 migration of the Java 8 TicTacToe WS. Data is stored in the directory configured by `tictactoe.data-dir` (default `./data`); set `TICTACTOE_DATA_DIR` to use another location.
 ## Run
 
 ```powershell
@@ -24,7 +23,3 @@ A move save validates alternating X/O turns, occupied cells, completed games, ti
 ## Optional STOMP updates
 
 Connect to /ws; subscribe to /topic/rooms for lobby changes and /topic/games/{gameid} for saved moves. The STOMP simple broker is enabled for the optional real-time bonus.
-
-## Package structure
-
-The project follows a layer-first layout like the trainer reference: top-level `controller`, `service`, `repository`, `mapper`, `entity`, `exception`, `config`, and `util` packages. DTOs are grouped by API direction and domain under `dto/request/{player,game,room}` and `dto/response/{player,game,room}`.
