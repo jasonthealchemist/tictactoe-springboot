@@ -13,13 +13,11 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/v1/players")
 public class PlayerController {
 
     private final PlayerService service;
@@ -28,18 +26,18 @@ public class PlayerController {
         this.service = service;
     }
 
-    @GetMapping
+    @GetMapping({"/v1/players", "/api/v1/players", "/tictactoe-ws/api/v1/players"})
     public ListResponse<PlayerResponse> getPlayers() {
         return service.getPlayers();
     }
 
-    @PostMapping("/register")
+    @PostMapping("/v1/players/register")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse register(@Valid @RequestBody RegisterPlayerRequest request) {
         return service.register(request);
     }
 
-    @GetMapping("/{playerid}/games")
+    @GetMapping("/v1/players/{playerid}/games")
     public PageResponse<GameSummaryResponse> getGames(
             @PathVariable String playerid,
             @RequestParam(defaultValue = "1") int page,

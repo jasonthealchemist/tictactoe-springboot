@@ -1,8 +1,10 @@
 package com.svi.training.tictactoe_springboot.dto.response.room;
 
+import com.svi.training.tictactoe_springboot.enums.RoomStatus;
+
 public record RoomResponse(
         String roomid,
         String hostPlayerId,
         String guestPlayerId,
         String gameid,
-        String status) {}
+        RoomStatus status) {}

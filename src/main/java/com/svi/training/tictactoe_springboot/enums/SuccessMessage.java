@@ -1,6 +1,7 @@
 package com.svi.training.tictactoe_springboot.enums;
 
 public enum SuccessMessage {
+    UP("UP"),
     PLAYER_SAVED("Player saved."),
     RECORD_SAVED("Record saved."),
     RECORDS_FOUND("Records found.");

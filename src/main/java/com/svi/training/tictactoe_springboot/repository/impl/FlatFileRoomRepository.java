@@ -1,6 +1,7 @@
 package com.svi.training.tictactoe_springboot.repository.impl;
 
 import com.svi.training.tictactoe_springboot.entity.Room;
+import com.svi.training.tictactoe_springboot.repository.RecordFileRepository;
 import com.svi.training.tictactoe_springboot.repository.RoomRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Repository;
@@ -17,8 +18,12 @@ import java.util.Optional;
 public class FlatFileRoomRepository implements RoomRepository {
 
     private final Path root;
+    private final RecordFileRepository files;
 
-    public FlatFileRoomRepository(@Value("${tictactoe.data-dir}") String dataDirectory) {
+    public FlatFileRoomRepository(
+            @Value("${tictactoe.data-dir}") String dataDirectory,
+            RecordFileRepository files) {
+        this.files = files;
         root = Path.of(dataDirectory).resolve("rooms");
     }
 
@@ -63,13 +68,10 @@ public class FlatFileRoomRepository implements RoomRepository {
 
     @Override
     public synchronized List<Room> findAll() {
-        if (!Files.isDirectory(root)) {
-            return List.of();
-        }
-
-        try (var paths = Files.list(root)) {
-            return paths.filter(Files::isRegularFile)
-                    .map(p -> findById(p.getFileName().toString().replaceFirst("\\.txt$", "")).orElseThrow())
+        try {
+            return files.ids(root, ".txt").stream()
+                    .map(this::findById)
+                    .flatMap(Optional::stream)
                     .toList();
         } catch (IOException e) {
             throw new IllegalStateException("Could not list rooms", e);
@@ -77,11 +79,26 @@ public class FlatFileRoomRepository implements RoomRepository {
     }
 
     @Override
-    public synchronized void delete(String id) {
+    public synchronized Optional<Room> findByGameId(String gameid) {
+        return findAll().stream().filter(room -> gameid.equals(room.gameid())).findFirst();
+    }
+
+    @Override
+    public synchronized boolean isClosed(String gameid) {
+        return Files.isRegularFile(root.resolve(gameid + ".closed"));
+    }
+
+    @Override
+    public synchronized void close(Room room) {
         try {
-            Files.deleteIfExists(file(id));
+            if (room.gameid() == null) {
+                Files.deleteIfExists(file(room.roomid()));
+            } else {
+                // A departed room's game must never become an unrestricted standalone game.
+                Files.move(file(room.roomid()), root.resolve(room.gameid() + ".closed"));
+            }
         } catch (IOException e) {
-            throw new IllegalStateException("Could not delete room", e);
+            throw new IllegalStateException("Could not close room", e);
         }
     }
 }

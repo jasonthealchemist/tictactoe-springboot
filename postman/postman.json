@@ -39,6 +39,14 @@
     {
       "value": "",
       "key": "roomid"
+    },
+    {
+      "key": "drawId",
+      "value": ""
+    },
+    {
+      "key": "roomGame",
+      "value": ""
     }
   ],
   "item": [
@@ -57,7 +65,38 @@
           "raw": "{\"playerid\":\"{{playerid}}\",\"name\":\"Jason\"}"
         },
         "url": "{{baseUrl}}/v1/players/register"
-      }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "function uuid() { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; var v = c === 'x' ? r : (r & 0x3 | 0x8); return v.toString(16); }); }",
+              "var gameid = uuid();",
+              "pm.collectionVariables.set('gameid', gameid);",
+              "pm.collectionVariables.set('gameidUpper', gameid.toUpperCase());",
+              "pm.collectionVariables.set('gameid2', uuid());",
+              "pm.collectionVariables.set('playerid', uuid());",
+              "pm.collectionVariables.set('playerid2', uuid());",
+              "pm.collectionVariables.set('playerid3', uuid());",
+              "pm.collectionVariables.set('now', new Date().toISOString().slice(0, 19).replace('T', ' '));",
+              "pm.collectionVariables.set('drawId', uuid());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () {",
+              "    pm.response.to.have.status(201);",
+              "});"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Register player 2",
@@ -74,14 +113,91 @@
           "raw": "{\"playerid\":\"{{playerid2}}\",\"name\":\"Maria\"}"
         },
         "url": "{{baseUrl}}/v1/players/register"
-      }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () {",
+              "    pm.response.to.have.status(201);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Register third player",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/players/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"playerid\":\"{{playerid3}}\",\"name\":\"Carlo\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () {",
+              "    pm.response.to.have.status(201);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List players",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/players"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().list.map(p => p.playerid)).to.include(pm.collectionVariables.get('playerid'));",
+              "});"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Rooms",
       "request": {
         "method": "GET",
         "url": "{{baseUrl}}/v1/rooms"
-      }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Create room",
@@ -126,7 +242,142 @@
           "raw": "{\"playerid\":\"{{playerid2}}\"}"
         }
       },
-      "name": "Join room"
+      "name": "Join room",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().status).to.eql('FULL');",
+              "    pm.collectionVariables.set('roomGame', pm.response.json().gameid);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Full room rejects another player",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/rooms/{{roomid}}/join",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"playerid\":\"{{playerid3}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () {",
+              "    pm.response.to.have.status(400);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject outsider in room",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/games/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameid\":\"{{roomGame}}\",\"playerid\":\"{{playerid3}}\",\"playerName\":\"Carlo\",\"symbol\":\"X\",\"location\":0,\"datesave\":\"{{now}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () {",
+              "    pm.response.to.have.status(400);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Room board - host moves",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/games/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameid\":\"{{roomGame}}\",\"playerid\":\"{{playerid}}\",\"playerName\":\"Jason\",\"symbol\":\"X\",\"location\":0,\"datesave\":\"{{now}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Room board - guest moves",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/games/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameid\":\"{{roomGame}}\",\"playerid\":\"{{playerid2}}\",\"playerName\":\"Maria\",\"symbol\":\"O\",\"location\":1,\"datesave\":\"{{now}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
     },
     {
       "request": {
@@ -143,14 +394,41 @@
           "raw": "{\"playerid\":\"{{playerid2}}\"}"
         }
       },
-      "name": "Leave room"
+      "name": "Leave room",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Actuator health",
       "request": {
         "method": "GET",
         "url": "{{baseUrl}}/actuator/health"
-      }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().status).to.eql('UP');",
+              "});"
+            ]
+          }
+        }
+      ]
     },
     {
       "name": "Health",
@@ -221,23 +499,6 @@
         "url": "{{baseUrl}}/v1/games/save"
       },
       "event": [
-        {
-          "listen": "prerequest",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "function uuid() { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; var v = c === 'x' ? r : (r & 0x3 | 0x8); return v.toString(16); }); }",
-              "var gameid = uuid();",
-              "pm.collectionVariables.set('gameid', gameid);",
-              "pm.collectionVariables.set('gameidUpper', gameid.toUpperCase());",
-              "pm.collectionVariables.set('gameid2', uuid());",
-              "pm.collectionVariables.set('playerid', uuid());",
-              "pm.collectionVariables.set('playerid2', uuid());",
-              "pm.collectionVariables.set('playerid3', uuid());",
-              "pm.collectionVariables.set('now', new Date().toISOString().slice(0, 19).replace('T', ' '));"
-            ]
-          }
-        },
         {
           "listen": "test",
           "script": {
@@ -463,7 +724,10 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('200 with games', function () { pm.response.to.have.status(200); var b = pm.response.json(); pm.expect(b.list.length).to.be.above(0); pm.expect(b.list[0].gameid).to.eql(pm.collectionVariables.get('gameid')); pm.expect(b.msg).to.eql('Records found.'); });"
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().list.map(g => g.gameid)).to.include(pm.collectionVariables.get('gameid'));",
+              "});"
             ]
           }
         }
@@ -548,6 +812,715 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('404', function () { pm.response.to.have.status(404); pm.expect(pm.response.json().msg).to.eql('Record not found.'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject third player taking X",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/games/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameid\":\"{{gameid}}\",\"playerid\":\"{{playerid3}}\",\"playerName\":\"Carlo\",\"symbol\":\"X\",\"location\":1,\"datesave\":\"{{now}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () {",
+              "    pm.response.to.have.status(400);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "X win - move 3",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/games/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameid\":\"{{gameid}}\",\"playerid\":\"{{playerid}}\",\"playerName\":\"Jason\",\"symbol\":\"X\",\"location\":1,\"datesave\":\"{{now}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "X win - move 4",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/games/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameid\":\"{{gameid}}\",\"playerid\":\"{{playerid2}}\",\"playerName\":\"Maria\",\"symbol\":\"O\",\"location\":2,\"datesave\":\"{{now}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "X win - move 5",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/games/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameid\":\"{{gameid}}\",\"playerid\":\"{{playerid}}\",\"playerName\":\"Jason\",\"symbol\":\"X\",\"location\":7,\"datesave\":\"{{now}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject move after win",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/games/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameid\":\"{{gameid}}\",\"playerid\":\"{{playerid2}}\",\"playerName\":\"Maria\",\"symbol\":\"O\",\"location\":5,\"datesave\":\"{{now}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () {",
+              "    pm.response.to.have.status(400);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "O win - move 1",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/games/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameid\":\"{{gameid2}}\",\"playerid\":\"{{playerid}}\",\"playerName\":\"Jason\",\"symbol\":\"X\",\"location\":0,\"datesave\":\"{{now}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "O win - move 2",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/games/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameid\":\"{{gameid2}}\",\"playerid\":\"{{playerid2}}\",\"playerName\":\"Maria\",\"symbol\":\"O\",\"location\":3,\"datesave\":\"{{now}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "O win - move 3",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/games/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameid\":\"{{gameid2}}\",\"playerid\":\"{{playerid}}\",\"playerName\":\"Jason\",\"symbol\":\"X\",\"location\":1,\"datesave\":\"{{now}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "O win - move 4",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/games/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameid\":\"{{gameid2}}\",\"playerid\":\"{{playerid2}}\",\"playerName\":\"Maria\",\"symbol\":\"O\",\"location\":4,\"datesave\":\"{{now}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "O win - move 5",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/games/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameid\":\"{{gameid2}}\",\"playerid\":\"{{playerid}}\",\"playerName\":\"Jason\",\"symbol\":\"X\",\"location\":8,\"datesave\":\"{{now}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "O win - move 6",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/games/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameid\":\"{{gameid2}}\",\"playerid\":\"{{playerid2}}\",\"playerName\":\"Maria\",\"symbol\":\"O\",\"location\":5,\"datesave\":\"{{now}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Draw - move 1",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/games/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameid\":\"{{drawId}}\",\"playerid\":\"{{playerid}}\",\"playerName\":\"Jason\",\"symbol\":\"X\",\"location\":0,\"datesave\":\"{{now}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Draw - move 2",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/games/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameid\":\"{{drawId}}\",\"playerid\":\"{{playerid2}}\",\"playerName\":\"Maria\",\"symbol\":\"O\",\"location\":1,\"datesave\":\"{{now}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Draw - move 3",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/games/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameid\":\"{{drawId}}\",\"playerid\":\"{{playerid}}\",\"playerName\":\"Jason\",\"symbol\":\"X\",\"location\":2,\"datesave\":\"{{now}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Draw - move 4",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/games/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameid\":\"{{drawId}}\",\"playerid\":\"{{playerid2}}\",\"playerName\":\"Maria\",\"symbol\":\"O\",\"location\":4,\"datesave\":\"{{now}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Draw - move 5",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/games/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameid\":\"{{drawId}}\",\"playerid\":\"{{playerid}}\",\"playerName\":\"Jason\",\"symbol\":\"X\",\"location\":3,\"datesave\":\"{{now}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Draw - move 6",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/games/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameid\":\"{{drawId}}\",\"playerid\":\"{{playerid2}}\",\"playerName\":\"Maria\",\"symbol\":\"O\",\"location\":5,\"datesave\":\"{{now}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Draw - move 7",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/games/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameid\":\"{{drawId}}\",\"playerid\":\"{{playerid}}\",\"playerName\":\"Jason\",\"symbol\":\"X\",\"location\":7,\"datesave\":\"{{now}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Draw - move 8",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/games/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameid\":\"{{drawId}}\",\"playerid\":\"{{playerid2}}\",\"playerName\":\"Maria\",\"symbol\":\"O\",\"location\":6,\"datesave\":\"{{now}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Draw - move 9",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/games/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameid\":\"{{drawId}}\",\"playerid\":\"{{playerid}}\",\"playerName\":\"Jason\",\"symbol\":\"X\",\"location\":8,\"datesave\":\"{{now}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify X win, O win and draw",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/games"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "    const games = pm.response.json().list;",
+              "    const result = key => games.find(g => g.gameid === pm.collectionVariables.get(key)).result;",
+              "    pm.expect(result('gameid')).to.eql('X WON');",
+              "    pm.expect(result('gameid2')).to.eql('O WON');",
+              "    pm.expect(result('drawId')).to.eql('DRAW');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Player history - page 2",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/players/{{playerid}}/games?page=2&size=1"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.metadata.page).to.eql(2);",
+              "    pm.expect(data.list[0].result).to.eql('LOST TO Maria');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Invalid page",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/players/{{playerid}}/games?page=abc"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () {",
+              "    pm.response.to.have.status(400);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Legacy health",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/tictactoe-ws/api/v1/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Legacy game details",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/tictactoe-ws/api/v1/game/{{gameid}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().list.length).to.eql(5);",
+              "});"
             ]
           }
         }

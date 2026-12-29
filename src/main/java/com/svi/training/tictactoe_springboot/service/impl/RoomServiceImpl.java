@@ -1,5 +1,6 @@
 package com.svi.training.tictactoe_springboot.service.impl;
 
+import com.svi.training.tictactoe_springboot.dto.request.room.RoomRequest;
 import com.svi.training.tictactoe_springboot.dto.response.ApiResponse;
 import com.svi.training.tictactoe_springboot.dto.response.ListResponse;
 import com.svi.training.tictactoe_springboot.dto.response.room.RoomResponse;
@@ -16,8 +17,6 @@ import com.svi.training.tictactoe_springboot.util.Ids;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
-import java.util.UUID;
-
 @Service
 public class RoomServiceImpl implements RoomService {
 
@@ -32,48 +31,29 @@ public class RoomServiceImpl implements RoomService {
     }
 
     @Override
-    public RoomResponse create(String pid) {
-        String p = Ids.normalize(pid);
-        requirePlayer(p);
-
-        Room r = new Room(UUID.randomUUID().toString(), p, null, null);
-        rooms.save(r);
-        RoomResponse response = dto(r);
-        messaging.convertAndSend("/topic/rooms", getRooms());
-        return response;
+    public synchronized RoomResponse create(RoomRequest request) {
+        String host = registeredPlayer(request);
+        return saveAndPublish(RoomMapper.create(host));
     }
 
     @Override
-    public RoomResponse join(String id, String pid) {
-        id = Ids.normalize(id);
-        Room r = rooms.findById(Ids.normalize(id))
-                .orElseThrow(() -> new RecordNotFoundException(ErrorMessage.NOT_FOUND.getMessage()));
-
-        String p = Ids.normalize(pid);
-        requirePlayer(p);
-        if (r.guestPlayerId() != null || r.hostPlayerId().equals(p)) {
+    public synchronized RoomResponse join(String id, RoomRequest request) {
+        Room room = requireRoom(id);
+        String guest = registeredPlayer(request);
+        if (room.guestPlayerId() != null || room.hostPlayerId().equals(guest)) {
             throw new InvalidRequestException(ErrorMessage.INVALID_REQUEST.getMessage());
         }
-
-        r = new Room(r.roomid(), r.hostPlayerId(), p, UUID.randomUUID().toString());
-        rooms.save(r);
-        RoomResponse response = dto(r);
-        messaging.convertAndSend("/topic/rooms", getRooms());
-        return response;
+        return saveAndPublish(RoomMapper.join(room, guest));
     }
 
     @Override
-    public ApiResponse leave(String id, String pid) {
-        id = Ids.normalize(id);
-        String playerId = Ids.normalize(pid);
-        Room r = rooms.findById(Ids.normalize(id))
-                .orElseThrow(() -> new RecordNotFoundException(ErrorMessage.NOT_FOUND.getMessage()));
-
-        if (!r.hostPlayerId().equalsIgnoreCase(pid) && !playerId.equalsIgnoreCase(r.guestPlayerId())) {
+    public synchronized ApiResponse leave(String id, RoomRequest request) {
+        Room room = requireRoom(id);
+        String playerId = Ids.normalize(request.playerid());
+        if (!room.hasPlayer(playerId)) {
             throw new InvalidRequestException(ErrorMessage.INVALID_REQUEST.getMessage());
         }
-
-        rooms.delete(Ids.normalize(id));
+        rooms.close(room);
         messaging.convertAndSend("/topic/rooms", getRooms());
         return new ApiResponse(SuccessMessage.RECORD_SAVED.getMessage());
     }
@@ -81,17 +61,25 @@ public class RoomServiceImpl implements RoomService {
     @Override
     public ListResponse<RoomResponse> getRooms() {
         return new ListResponse<>(
-                rooms.findAll().stream().map(this::dto).toList(),
+                rooms.findAll().stream().map(RoomMapper::toResponse).toList(),
                 SuccessMessage.RECORDS_FOUND.getMessage());
     }
 
-    private void requirePlayer(String id) {
-        if (players.findById(id).isEmpty()) {
-            throw new RecordNotFoundException(ErrorMessage.NOT_FOUND.getMessage());
-        }
+    private RoomResponse saveAndPublish(Room room) {
+        rooms.save(room);
+        messaging.convertAndSend("/topic/rooms", getRooms());
+        return RoomMapper.toResponse(room);
     }
 
-    private RoomResponse dto(Room r) {
-        return RoomMapper.toResponse(r);
+    private Room requireRoom(String id) {
+        return rooms.findById(Ids.normalize(id))
+                .orElseThrow(() -> new RecordNotFoundException(ErrorMessage.NOT_FOUND.getMessage()));
+    }
+
+    private String registeredPlayer(RoomRequest request) {
+        String id = Ids.normalize(request.playerid());
+        return players.findById(id)
+                .orElseThrow(() -> new RecordNotFoundException(ErrorMessage.NOT_FOUND.getMessage()))
+                .playerid();
     }
 }

@@ -14,4 +14,6 @@ public interface PlayerService {
     ListResponse<PlayerResponse> getPlayers();
 
     PageResponse<GameSummaryResponse> getGames(String playerid, int page, int size);
+
+    PageResponse<GameSummaryResponse> getLegacyGames(String playerid, String page, String size);
 }

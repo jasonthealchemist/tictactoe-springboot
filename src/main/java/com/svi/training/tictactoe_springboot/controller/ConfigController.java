@@ -1,24 +1,21 @@
 package com.svi.training.tictactoe_springboot.controller;
 
 import com.svi.training.tictactoe_springboot.dto.response.ConfigResponse;
-import org.springframework.beans.factory.annotation.Value;
+import com.svi.training.tictactoe_springboot.service.ConfigService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.time.Instant;
 
 @RestController
 public class ConfigController {
 
-    private final String dataPath;
-    private final Instant startup = Instant.now();
+    private final ConfigService service;
 
-    public ConfigController(@Value("${tictactoe.data-dir}") String dataPath) {
-        this.dataPath = dataPath;
+    public ConfigController(ConfigService service) {
+        this.service = service;
     }
 
-    @GetMapping("/v1/configs")
+    @GetMapping({"/v1/configs", "/api/v1/configs", "/tictactoe-ws/api/v1/configs"})
     public ConfigResponse getConfig() {
-        return new ConfigResponse(dataPath, startup.toString());
+        return service.getConfig();
     }
 }

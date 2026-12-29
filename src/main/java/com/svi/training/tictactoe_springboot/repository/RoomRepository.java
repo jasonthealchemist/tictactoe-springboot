@@ -13,5 +13,9 @@ public interface RoomRepository {
 
     List<Room> findAll();
 
-    void delete(String roomid);
+    Optional<Room> findByGameId(String gameid);
+
+    boolean isClosed(String gameid);
+
+    void close(Room room);
 }

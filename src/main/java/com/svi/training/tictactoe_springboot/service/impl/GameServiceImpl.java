@@ -3,17 +3,21 @@ package com.svi.training.tictactoe_springboot.service.impl;
 import com.svi.training.tictactoe_springboot.dto.request.game.SaveMoveRequest;
 import com.svi.training.tictactoe_springboot.dto.response.ApiResponse;
 import com.svi.training.tictactoe_springboot.dto.response.ListResponse;
+import com.svi.training.tictactoe_springboot.dto.response.game.GameIdResponse;
 import com.svi.training.tictactoe_springboot.dto.response.game.GameMoveResponse;
-import com.svi.training.tictactoe_springboot.dto.response.game.GameSummaryResponse;
 import com.svi.training.tictactoe_springboot.entity.GameMove;
 import com.svi.training.tictactoe_springboot.entity.Player;
 import com.svi.training.tictactoe_springboot.enums.ErrorMessage;
+import com.svi.training.tictactoe_springboot.enums.GameResult;
 import com.svi.training.tictactoe_springboot.enums.SuccessMessage;
+import com.svi.training.tictactoe_springboot.enums.Symbol;
 import com.svi.training.tictactoe_springboot.exception.InvalidRequestException;
 import com.svi.training.tictactoe_springboot.exception.RecordNotFoundException;
 import com.svi.training.tictactoe_springboot.mapper.GameMapper;
+import com.svi.training.tictactoe_springboot.mapper.PlayerMapper;
 import com.svi.training.tictactoe_springboot.repository.GameRepository;
 import com.svi.training.tictactoe_springboot.repository.PlayerRepository;
+import com.svi.training.tictactoe_springboot.repository.RoomRepository;
 import com.svi.training.tictactoe_springboot.service.GameService;
 import com.svi.training.tictactoe_springboot.util.GameRules;
 import com.svi.training.tictactoe_springboot.util.Ids;
@@ -29,94 +33,99 @@ import java.util.List;
 @Service
 public class GameServiceImpl implements GameService {
 
-    private final GameRepository games;
-    private final PlayerRepository players;
-    private final SimpMessagingTemplate messaging;
-
     private static final DateTimeFormatter FORMAT = DateTimeFormatter
             .ofPattern("uuuu-MM-dd HH:mm:ss")
             .withResolverStyle(ResolverStyle.STRICT);
 
-    public GameServiceImpl(GameRepository games, PlayerRepository players, SimpMessagingTemplate messaging) {
+    private final GameRepository games;
+    private final PlayerRepository players;
+    private final RoomRepository rooms;
+    private final GameHistory history;
+    private final SimpMessagingTemplate messaging;
+
+    public GameServiceImpl(
+            GameRepository games,
+            PlayerRepository players,
+            RoomRepository rooms,
+            GameHistory history,
+            SimpMessagingTemplate messaging) {
         this.games = games;
         this.players = players;
+        this.rooms = rooms;
+        this.history = history;
         this.messaging = messaging;
     }
 
     @Override
     public synchronized ApiResponse saveMove(SaveMoveRequest request) {
-        String gameId = Ids.normalize(request.gameid());
-        String playerId = Ids.normalize(request.playerid());
-
         try {
             LocalDateTime.parse(request.datesave(), FORMAT);
         } catch (DateTimeParseException e) {
-            throw new InvalidRequestException(ErrorMessage.INVALID_REQUEST.getMessage());
+            throw invalidMove();
         }
 
-        if (gameId.equals(playerId)
-                || players.findById(gameId).isPresent()
-                || games.findAllGameIds().contains(playerId)) {
-            throw new InvalidRequestException(ErrorMessage.INVALID_REQUEST.getMessage());
+        String gameId = Ids.normalize(request.gameid());
+        String playerId = Ids.normalize(request.playerid());
+        if (gameId.equals(playerId) || players.findById(gameId).isPresent()
+                || !players.findGameIds(gameId).isEmpty() || games.exists(playerId)) {
+            throw invalidMove();
         }
 
-        List<GameMove> oldMoves = games.findMoves(gameId);
-        if (!oldMoves.isEmpty()) {
-            if (!GameRules.result(oldMoves).equals("INCOMPLETE")
-                    || oldMoves.stream().anyMatch(move -> move.location() == request.location())) {
-                throw new InvalidRequestException(ErrorMessage.INVALID_REQUEST.getMessage());
-            }
+        validateRoom(gameId, playerId);
+        validateTurn(games.findMoves(gameId), playerId, request.symbol(), request.location());
 
-            String expectedSymbol = oldMoves.size() % 2 == 0 ? "X" : "O";
-            if (!expectedSymbol.equals(request.symbol()) || oldMoves.getLast().playerid().equals(playerId)) {
-                throw new InvalidRequestException(ErrorMessage.INVALID_REQUEST.getMessage());
-            }
-        } else if (!"X".equals(request.symbol())) {
-            throw new InvalidRequestException(ErrorMessage.INVALID_REQUEST.getMessage());
+        var profile = players.findById(playerId);
+        String name = profile.map(Player::name)
+                .orElseGet(() -> GameHistory.displayName(request.playerName(), request.symbol()));
+        GameMove move = GameMapper.toEntity(request, gameId, playerId, name);
+        if (profile.isEmpty() && request.playerName() != null) {
+            players.save(PlayerMapper.toEntity(playerId, name));
         }
-
-        GameMove move = new GameMove(
-                gameId,
-                playerId,
-                request.playerName().trim(),
-                request.symbol(),
-                request.location(),
-                request.datesave());
         games.saveMove(move);
-        if (players.findById(playerId).isEmpty()) {
-            players.save(new Player(playerId, move.playerName()));
-        }
-
-        messaging.convertAndSend("/topic/games/" + gameId,
-                new GameMoveResponse(
-                        gameId,
-                        playerId,
-                        move.playerName(),
-                        move.symbol(),
-                        move.location(),
-                        move.datesave()));
+        players.addGameIfAbsent(playerId, gameId);
+        messaging.convertAndSend("/topic/games/" + gameId, GameMapper.toResponse(move));
         return new ApiResponse(SuccessMessage.RECORD_SAVED.getMessage());
+    }
+
+    private void validateRoom(String gameId, String playerId) {
+        var room = rooms.findByGameId(gameId);
+        if (rooms.isClosed(gameId) || room.filter(r -> !r.hasPlayer(playerId)).isPresent()) {
+            throw invalidMove();
+        }
+    }
+
+    private void validateTurn(List<GameMove> moves, String playerId, Symbol symbol, int location) {
+        Symbol expected = moves.size() % 2 == 0 ? Symbol.X : Symbol.O;
+        if (expected != symbol || GameRules.result(moves) != GameResult.INCOMPLETE) {
+            throw invalidMove();
+        }
+        for (GameMove saved : moves) {
+            boolean samePlayer = saved.playerid().equals(playerId);
+            boolean sameSymbol = saved.symbol() == symbol;
+            if (saved.location() == location || samePlayer != sameSymbol) {
+                throw invalidMove();
+            }
+        }
+    }
+
+    private InvalidRequestException invalidMove() {
+        return new InvalidRequestException(ErrorMessage.INVALID_REQUEST.getMessage());
     }
 
     @Override
     public ListResponse<GameMoveResponse> getGame(String id) {
-        String gameId = Ids.normalize(id);
-        List<GameMove> moves = games.findMoves(gameId);
+        List<GameMove> moves = history.read(Ids.normalize(id));
         if (moves.isEmpty()) {
             throw new RecordNotFoundException(ErrorMessage.NOT_FOUND.getMessage());
         }
-
-        List<GameMoveResponse> result = moves.stream().map(GameMapper::toResponse).toList();
-        return new ListResponse<>(result, SuccessMessage.RECORDS_FOUND.getMessage());
+        return new ListResponse<>(moves.stream().map(GameMapper::toResponse).toList(),
+                SuccessMessage.RECORDS_FOUND.getMessage());
     }
 
     @Override
-    public ListResponse<GameSummaryResponse> getAllGames() {
-        List<GameSummaryResponse> result = games.findAllGameIds().stream()
-                .map(gameId -> {
-                    List<GameMove> moves = games.findMoves(gameId);
-                    return GameMapper.toSummary(gameId, moves);
-                })
+    public ListResponse<GameIdResponse> getAllGames() {
+        List<GameIdResponse> result = games.findAllGameIds().stream()
+                .map(id -> GameMapper.toGame(id, history.read(id)))
                 .toList();
         return new ListResponse<>(result, SuccessMessage.RECORDS_FOUND.getMessage());
     }

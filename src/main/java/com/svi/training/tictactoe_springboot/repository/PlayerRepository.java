@@ -12,4 +12,8 @@ public interface PlayerRepository {
     Optional<Player> findById(String playerid);
 
     List<Player> findAll();
+
+    List<String> findGameIds(String playerid);
+
+    void addGameIfAbsent(String playerid, String gameid);
 }

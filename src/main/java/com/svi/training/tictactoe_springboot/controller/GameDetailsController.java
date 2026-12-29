@@ -16,7 +16,7 @@ public class GameDetailsController {
         this.service = service;
     }
 
-    @GetMapping("/v1/game/{gameid}")
+    @GetMapping({"/v1/game/{gameid}", "/api/v1/game/{gameid}", "/tictactoe-ws/api/v1/game/{gameid}"})
     public ListResponse<GameMoveResponse> getGame(@PathVariable String gameid) {
         return service.getGame(gameid);
     }

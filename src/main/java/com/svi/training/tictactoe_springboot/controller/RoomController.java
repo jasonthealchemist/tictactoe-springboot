@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/v1/rooms")
+@RequestMapping({"/v1/rooms", "/api/v1/rooms", "/tictactoe-ws/api/v1/rooms"})
 public class RoomController {
 
     private final RoomService service;
@@ -33,16 +33,16 @@ public class RoomController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public RoomResponse create(@Valid @RequestBody RoomRequest request) {
-        return service.create(request.playerid());
+        return service.create(request);
     }
 
     @PostMapping("/{roomid}/join")
     public RoomResponse join(@PathVariable String roomid, @Valid @RequestBody RoomRequest request) {
-        return service.join(roomid, request.playerid());
+        return service.join(roomid, request);
     }
 
     @PostMapping("/{roomid}/leave")
     public ApiResponse leave(@PathVariable String roomid, @Valid @RequestBody RoomRequest request) {
-        return service.leave(roomid, request.playerid());
+        return service.leave(roomid, request);
     }
 }
