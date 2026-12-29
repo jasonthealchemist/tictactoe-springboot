@@ -1,11 +1,16 @@
 package com.svi.training.tictactoe_springboot.service;
-import com.svi.training.tictactoe_springboot.dto.response.*;
-import com.svi.training.tictactoe_springboot.dto.response.game.*;
-import com.svi.training.tictactoe_springboot.dto.request.game.*;
 
-public interface GameService { ApiResponse saveMove(SaveMoveRequest request); ListResponse<GameMoveResponse> getGame(String gameid); ListResponse<GameSummaryResponse> getAllGames(); }
+import com.svi.training.tictactoe_springboot.dto.request.game.SaveMoveRequest;
+import com.svi.training.tictactoe_springboot.dto.response.ApiResponse;
+import com.svi.training.tictactoe_springboot.dto.response.ListResponse;
+import com.svi.training.tictactoe_springboot.dto.response.game.GameMoveResponse;
+import com.svi.training.tictactoe_springboot.dto.response.game.GameSummaryResponse;
 
+public interface GameService {
 
+    ApiResponse saveMove(SaveMoveRequest request);
 
+    ListResponse<GameMoveResponse> getGame(String gameid);
 
-
+    ListResponse<GameSummaryResponse> getAllGames();
+}
