@@ -1,57 +1,69 @@
-# Tic Tac Toe Web Service
+# Tic Tac Toe (Spring Boot 4)
 
-The Java 8 Payara service now runs as a Spring Boot 4 application on Java 25.
-The Maven wrapper builds an executable JAR with embedded Tomcat. No database or Payara server is required.
+This project migrates the Java 8 Tic Tac Toe web service to **Spring Boot 4.0.8 and Java 25**.
+Players can register, join rooms, save moves, and review game history. The service stores records in
+flat files and runs as an executable JAR with embedded Tomcat.
 
 ## Build and run
 
-Use JDK 25 and run these commands in PowerShell from the project root.
+Install **JDK 25** and use the included Maven wrapper. Run these commands in PowerShell from the project root.
 
 ```powershell
-.\mvnw.cmd test
-.\mvnw.cmd spring-boot:run
+.\mvnw.cmd -version
+.\mvnw.cmd package
+java -jar target/tictactoe-springboot-0.0.1-SNAPSHOT.jar
 ```
 
-For a standalone build, run `.\mvnw.cmd package` followed by
-`java -jar target/tictactoe-springboot-0.0.1-SNAPSHOT.jar`.
+Check that Maven reports Java 25. `package` runs the [integration tests][tests] and builds the JAR.
+Use `.\mvnw.cmd test` to run tests alone or `.\mvnw.cmd spring-boot:run` for development.
 
-Open the [service page](http://localhost:8080/) to monitor lobby and board updates.
-[Actuator health](http://localhost:8080/actuator/health) should report `UP`.
+Open [Actuator health](http://localhost:8080/actuator/health) and check that `status` is `UP`.
+The application also exposes [GET /v1/health](http://localhost:8080/v1/health), which returns `{"msg":"UP"}`.
 
-## Demo with Postman
+## Postman demonstration
 
-1. Import [postman/postman.json](postman/postman.json). The collection uses `http://localhost:8080` by default.
-2. Open the service page and wait for the lobby connection. Run the collection in order.
-   The first registration generates fresh UUIDs and a timestamp for each run.
-3. After joining a room, the collection stores `roomid` and `roomGame`. Watch the lobby open, fill,
-   and close. An outsider's move fails. The host and guest each make a valid move.
-4. The standalone games demonstrate X winning, O winning, a draw, invalid turns, an occupied cell,
-   attempts to replace a player, and a rejected move after a win. Check the history and pagination assertions.
-5. Restart the service with the same data directory. Repeat the final game details and player history
-   requests using the saved IDs, or compare [all games](http://localhost:8080/v1/games) before and after restart.
+Import [postman/postman.json](postman/postman.json) into Postman. Keep the default `baseUrl` of
+`http://localhost:8080`. Run the 53 requests in order so later requests can reuse the generated IDs.
+For live updates, open the [service page](http://localhost:8080/) before starting the run.
 
-## HTTP API
-
-| Method | Path | Result |
+| Requests | What to demonstrate | Expected result |
 | --- | --- | --- |
-| GET | `/v1/health` | Service status |
-| GET | `/v1/configs` | Absolute storage directory and startup time in epoch milliseconds |
-| POST | `/v1/players/register` | Player profile, HTTP 201 |
-| GET | `/v1/players` | Registered players |
-| GET | `/v1/players/{playerid}/games?page=1&size=10` | Newest games first, game numbers, opponent, player result and metadata |
-| POST | `/v1/games/save` | Append a legal move, HTTP 200 |
-| GET | `/v1/games` | All game summaries with players, start time, move count and result |
-| GET | `/v1/games/{gameid}` or `/v1/game/{gameid}` | Moves ordered by `datesave` |
-| GET | `/v1/rooms` | Active rooms |
-| POST | `/v1/rooms` | Create a room, HTTP 201 |
-| POST | `/v1/rooms/{roomid}/join` | Join and obtain the shared game ID |
-| POST | `/v1/rooms/{roomid}/leave` | Close the room and retain game history |
+| 1–12 | Register players, create and join a room, make moves, then leave | The room changes from `OPEN` to `FULL`. A third player cannot join or play. |
+| 13–15 | Check Actuator, application health, and configuration | Both health checks report `UP`. Configuration shows the storage path and startup time. |
+| 16–29 | Save moves, retrieve history, and try invalid requests | Valid moves return 200. Invalid moves return 400. Unknown players and games return 404. |
+| 30–49 | Complete three games and attempt a move after a win | The summaries show `X WON`, `O WON`, and `DRAW`. The extra move returns 400. |
+| 50–53 | Check pagination and the original Payara routes | Page 2 shows `LOST TO Maria`. An invalid page returns 400. The legacy game lookup returns five moves. |
 
-Use JSON request bodies. Registration takes `playerid` and `name`. Room operations take `playerid`.
-IDs are UUIDs. Names are limited to 50 characters and cannot contain commas or line breaks.
-Omitting `size` returns all player games. Page numbers begin at 1.
+**Verify persistence.** Copy a completed `gameid` from [GET /v1/games](http://localhost:8080/v1/games).
+Call `GET /v1/games/{gameid}`, restart the application with the same data directory, and repeat
+the lookup with that ID. The saved moves should match.
 
-Example first move for a standalone game
+## REST API
+
+Send POST requests with `Content-Type: application/json`. Room requests take a JSON object containing `playerid`.
+Player history starts at page 1. Omit `size` to return all games.
+
+| Method | Path | Success | Purpose |
+| --- | --- | --- | --- |
+| GET | `/actuator/health` | 200 | Check Spring Boot health |
+| GET | `/v1/health` | 200 | Check the application |
+| GET | `/v1/configs` | 200 | Read the absolute storage path and startup time in epoch milliseconds |
+| POST | `/v1/players/register` | 201 | Register a player with `playerid` and `name` |
+| GET | `/v1/players` | 200 | List registered players |
+| GET | `/v1/players/{playerid}/games?page=1&size=10` | 200 | Get newest games first, with opponent, result, and page metadata |
+| GET | `/v1/rooms` | 200 | List active rooms |
+| POST | `/v1/rooms` | 201 | Create a room for a registered host |
+| POST | `/v1/rooms/{roomid}/join` | 200 | Join as the guest and obtain the shared `gameid` |
+| POST | `/v1/rooms/{roomid}/leave` | 200 | Close the room and retain game history |
+| POST | `/v1/games/save` | 200 | Save one legal move |
+| GET | `/v1/games` | 200 | List games, players, start times, move counts, and results |
+| GET | `/v1/games/{gameid}` or `/v1/game/{gameid}` | 200 | Read moves in ascending `datesave` order |
+
+### Save a move
+
+Send this first move to `POST /v1/games/save` for a new standalone game.
+For a room game, use the `gameid` returned when the guest joined. Only the host and guest can play.
+The service checks player IDs supplied by the client but does not authenticate users.
 
 ```json
 {
@@ -64,46 +76,85 @@ Example first move for a standalone game
 }
 ```
 
-X moves first. The first move of each symbol binds it to one player for the game.
-For a room game, supply the game ID returned by the join request. Only the host and guest can play.
-The service checks player IDs supplied by the client. It does not authenticate players.
+The first request returns **200** with `{"msg":"Record saved."}`. Send it again to demonstrate a
+**400** response with `{"msg":"Record could not be saved."}`.
 
-### Compatibility
+- Game and player IDs must be distinct UUIDs. Names must be nonblank, at most 50 characters,
+  and free of commas and line breaks. Use a valid `yyyy-MM-dd HH:mm:ss` timestamp.
+- X starts. Two players alternate, and each keeps the same symbol. Cells are numbered 0–8
+  from the top left to the bottom right. Each cell can be used once.
+- Three matching symbols in a row, column, or diagonal win. A full board without a winner is a draw.
+  A completed game accepts no further moves.
 
+### Error responses
+
+Errors use a JSON object with a `msg` field.
+
+| HTTP status | Example | Message |
+| --- | --- | --- |
+| 400 | Occupied cell or invalid page on `/v1` | `Record could not be saved.` |
+| 404 | Unknown game ID | `Record not found.` |
+| 405 | POST to `/v1/games` | `Method not allowed.` |
+| 415 | Send a move as `text/plain` | `Unsupported media type.` |
+| 500 | Unexpected server failure | `The server ran into an unexpected exception.` |
+
+## Spring architecture
+
+The [Maven build](pom.xml) manages the Web MVC, Validation, Actuator, and WebSocket starters.
+Spring injects dependencies through constructors. The [Java packages][source] follow the layers below.
+
+| Layer | What happens during `POST /v1/games/save` |
+| --- | --- |
+| Controller | [GameController][controller] uses `@RestController`, `@PostMapping`, and `@RequestBody` to receive a [SaveMoveRequest][request] DTO. |
+| Validation | `@Validated` requires a name on the current route. The legacy route uses `@Valid`. Jakarta constraints such as `@NotBlank`, `@Pattern`, `@Min`, and `@Max` check the fields. |
+| Service | The controller calls [GameService][service]. Its `@Service` implementation, [GameServiceImpl][impl], checks the timestamp, IDs, room membership, turn, and board state. |
+| Mapper | [GameMapper][mapper] converts the request to a stored model and maps saved moves to response DTOs. Stored models stay inside the application. |
+| Repository | The service saves the move through [GameRepository][repository] and updates the player's history. Only `@Repository` implementations such as [FlatFileGameRepository][files] access files. |
+| Error handling | [GlobalExceptionHandler][errors] uses `@RestControllerAdvice` and `@ExceptionHandler` to set HTTP statuses and return JSON messages from [enums][enums]. |
+
+For `GET /v1/games/{gameid}`, `@GetMapping` selects the handler and `@PathVariable` binds the game ID.
+The [GameHistory][history] component uses `@Component` so Spring can inject it into both services
+that read game history. It orders moves by timestamp and resolves player names.
+
+## Configuration and migration
+
+[application.properties](src/main/resources/application.properties) supplies the storage path and
+allowed origins. Set environment variables before starting the service to override the defaults.
+
+| Environment variable | Default | Purpose |
+| --- | --- | --- |
+| `TICTACTOE_DATA_DIR` | `./data` | Writable directory for players, games, history indexes, and rooms |
+| `TICTACTOE_CORS_ORIGINS` | `http://localhost:5500,http://127.0.0.1:5500` | Allowed browser origins for HTTP and WebSocket |
+
+Spring MVC and `jakarta.*` validation replace the original JAX-RS and `javax.*` APIs.
 Existing clients can use `/tictactoe-ws/api/v1` or `/api/v1` in place of `/v1`.
-These legacy routes return HTTP 200 on registration, allow a move without `playerName`,
-and retain the old pagination defaults for malformed query parameters.
-The current `/v1` routes require a move name and return HTTP 400 for invalid pagination.
-Game integrity checks apply on every route.
+These legacy routes return 200 on registration, accept moves without `playerName`, and use the
+original defaults for malformed pagination parameters.
 
-## Storage and configuration
+Player profiles use `<playerid>.profile`, history indexes use `<playerid>.txt`, and moves use
+`<gameid>.txt`. The reader supports five-, six-, and seven-field Payara rows and the earlier
+Spring Boot `players/` and `games/` folders. Rooms live in `rooms/`. Use a working copy of legacy
+records and run one application instance per directory. The integration tests use temporary data.
 
-[application.properties](src/main/resources/application.properties) defines the settings.
-Set `TICTACTOE_DATA_DIR` to choose a writable records directory. The default is `./data`.
-The app reads and writes within that directory and does not search for external Payara installations.
+## Optional WebSocket demo
 
-- New records use the original layout. Player names live in `<playerid>.profile`,
-  game IDs in `<playerid>.txt`, and five-field CSV moves in `<gameid>.txt`.
-  The reader also accepts six-field rows with a player name and seven-field rows with a trailing room code.
-- Existing Spring Boot files in `players/` and `games/` remain readable. Games in the earlier
-  pipe-delimited format continue to use that format when a move is appended.
-- Room files live in `rooms/`. A closed room with a game leaves a `.closed` record so that its ID
-  cannot be reused to bypass membership checks after a restart.
+Open the [live service page](http://localhost:8080/) and wait for the lobby connection.
+Run Postman requests 1–12 to see the room open, fill, and close, and watch both players' moves.
 
-Use one running application instance per data directory. Join and move synchronization is local to the JVM.
-To try legacy storage, point the app at a separate working copy of the records.
-The automated tests use temporary synthetic data.
+[WebSocketConfig][ws] uses `@Configuration` and `@EnableWebSocketMessageBroker` to register
+the STOMP endpoint at `/ws`. Subscribe to `/topic/rooms` for the lobby and
+`/topic/games/{gameid}` for saved moves.
 
-## Request flow
-
-Spring MVC controllers bind requests to DTOs. Jakarta validation checks request fields before the
-controller calls a service interface. The `@Service` implementation enforces the rules and uses
-repository interfaces for persistence. Only the `@Repository` implementations access files.
-Mappers translate between stored models and API DTOs. Spring injects dependencies through constructors.
-
-`@RestControllerAdvice` returns JSON errors with a `msg` field. Invalid input, missing resources,
-unsupported methods, and unsupported media types return 400, 404, 405, and 415 respectively.
-
-STOMP clients connect to `/ws`, subscribe to `/topic/rooms` for lobby snapshots, and use
-`/topic/games/{gameid}` for saved moves. Set `TICTACTOE_CORS_ORIGINS` to a comma-separated
-list of allowed frontend origins for both HTTP and WebSocket requests.
+[tests]: src/test/java/com/svi/training/tictactoe_springboot/TictactoeSpringbootApplicationTests.java
+[source]: src/main/java/com/svi/training/tictactoe_springboot/
+[controller]: src/main/java/com/svi/training/tictactoe_springboot/controller/GameController.java
+[request]: src/main/java/com/svi/training/tictactoe_springboot/dto/request/game/SaveMoveRequest.java
+[service]: src/main/java/com/svi/training/tictactoe_springboot/service/GameService.java
+[impl]: src/main/java/com/svi/training/tictactoe_springboot/service/impl/GameServiceImpl.java
+[mapper]: src/main/java/com/svi/training/tictactoe_springboot/mapper/GameMapper.java
+[repository]: src/main/java/com/svi/training/tictactoe_springboot/repository/GameRepository.java
+[files]: src/main/java/com/svi/training/tictactoe_springboot/repository/impl/FlatFileGameRepository.java
+[errors]: src/main/java/com/svi/training/tictactoe_springboot/exception/GlobalExceptionHandler.java
+[enums]: src/main/java/com/svi/training/tictactoe_springboot/enums
+[history]: src/main/java/com/svi/training/tictactoe_springboot/service/impl/GameHistory.java
+[ws]: src/main/java/com/svi/training/tictactoe_springboot/config/WebSocketConfig.java
