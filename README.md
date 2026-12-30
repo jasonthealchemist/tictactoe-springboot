@@ -23,16 +23,15 @@ The application also exposes [GET /v1/health](http://localhost:8080/v1/health), 
 ## Postman demonstration
 
 Import [postman/postman.json](src/main/resources/tictactoe_postman.json) into Postman. Keep the default `baseUrl` of
-`http://localhost:8080`. Run the 53 requests in order so later requests can reuse the generated IDs.
-For live updates, open the [service page](http://localhost:8080/) before starting the run.
+`http://localhost:8080`. Run the 52 requests in order so later requests can reuse the generated IDs.
 
 | Requests | What to demonstrate | Expected result |
 | --- | --- | --- |
 | 1–12 | Register players, create and join a room, make moves, then leave | The room changes from `OPEN` to `FULL`. A third player cannot join or play. |
 | 13–15 | Check Actuator, application health, and configuration | Both health checks report `UP`. Configuration shows the storage path and startup time. |
 | 16–29 | Save moves, retrieve history, and try invalid requests | Valid moves return 200. Invalid moves return 400. Unknown players and games return 404. |
-| 30–49 | Complete three games and attempt a move after a win | The summaries show `X WON`, `O WON`, and `DRAW`. The extra move returns 400. |
-| 50–53 | Check pagination and the original Payara routes | Page 2 shows `LOST TO Maria`. An invalid page returns 400. The legacy game lookup returns five moves. |
+| 29–49 | Complete three games and attempt a move after a win | The summaries show `X WON`, `O WON`, and `DRAW`. The extra move returns 400. |
+| 50–52 | Check pagination and the original Payara routes | Page 2 shows `LOST TO Maria`. An invalid page returns 400. The legacy game lookup returns five moves. |
 
 **Verify persistence.** Copy a completed `gameid` from [GET /v1/games](http://localhost:8080/v1/games).
 Call `GET /v1/games/{gameid}`, restart the application with the same data directory, and repeat
@@ -136,14 +135,11 @@ Player profiles use `<playerid>.profile`, history indexes use `<playerid>.txt`, 
 Spring Boot `players/` and `games/` folders. Rooms live in `rooms/`. Use a working copy of legacy
 records and run one application instance per directory. The integration tests use temporary data.
 
-## Optional WebSocket demo
-
-Open the [live service page](http://localhost:8080/) and wait for the lobby connection.
-Run Postman requests 1–12 to see the room open, fill, and close, and watch both players' moves.
+## WebSocket updates
 
 [WebSocketConfig][ws] uses `@Configuration` and `@EnableWebSocketMessageBroker` to register
 the STOMP endpoint at `/ws`. Subscribe to `/topic/rooms` for the lobby and
-`/topic/games/{gameid}` for saved moves.
+`/topic/games/{gameid}` for saved moves. A browser client can connect to these topics directly.
 
 [tests]: src/test/java/com/svi/training/tictactoe_springboot/TictactoeSpringbootApplicationTests.java
 [source]: src/main/java/com/svi/training/tictactoe_springboot/

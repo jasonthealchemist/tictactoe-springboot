@@ -14,7 +14,7 @@ public class HealthController {
         this.service = service;
     }
 
-    @GetMapping({"/v1/health", "/api/v1/health", "/tictactoe-ws/api/v1/health"})
+    @GetMapping({"/v1/health", "/api/v1/health"})
     public ApiResponse health() {
         return service.health();
     }
