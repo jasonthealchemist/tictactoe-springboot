@@ -1504,6 +1504,27 @@
           }
         }
       ]
+    },
+    {
+      "name": "Legacy game details",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/tictactoe-ws/api/v1/games/{{gameid}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 with five moves', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().list.length).to.eql(5);",
+              "});"
+            ]
+          }
+        }
+      ]
     }
   ]
 }
