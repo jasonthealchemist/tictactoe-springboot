@@ -23,15 +23,15 @@ The application also exposes [GET /v1/health](http://localhost:8080/v1/health), 
 ## Postman demonstration
 
 Import [postman/postman.json](src/main/resources/tictactoe_postman.json) into Postman. Keep the default `baseUrl` of
-`http://localhost:8080`. Run the 52 requests in order so later requests can reuse the generated IDs.
+`http://localhost:8080`. Run the 51 requests in order so later requests can reuse the generated IDs.
 
 | Requests | What to demonstrate | Expected result |
 | --- | --- | --- |
 | 1–12 | Register players, create and join a room, make moves, then leave | The room changes from `OPEN` to `FULL`. A third player cannot join or play. |
 | 13–15 | Check Actuator, application health, and configuration | Both health checks report `UP`. Configuration shows the storage path and startup time. |
-| 16–29 | Save moves, retrieve history, and try invalid requests | Valid moves return 200. Invalid moves return 400. Unknown players and games return 404. |
+| 16–28 | Save moves, retrieve history, and try invalid requests | Valid moves return 200. Invalid moves return 400. Unknown players and games return 404. |
 | 29–49 | Complete three games and attempt a move after a win | The summaries show `X WON`, `O WON`, and `DRAW`. The extra move returns 400. |
-| 50–52 | Check pagination and the original Payara routes | Page 2 shows `LOST TO Maria`. An invalid page returns 400. The legacy game lookup returns five moves. |
+| 50–51 | Check pagination | Page 2 shows `LOST TO Maria`. An invalid page returns 400. |
 
 **Verify persistence.** Copy a completed `gameid` from [GET /v1/games](http://localhost:8080/v1/games).
 Call `GET /v1/games/{gameid}`, restart the application with the same data directory, and repeat
