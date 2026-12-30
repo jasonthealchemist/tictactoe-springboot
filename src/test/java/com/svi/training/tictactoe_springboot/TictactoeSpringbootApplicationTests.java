@@ -54,7 +54,7 @@ class TictactoeSpringbootApplicationTests {
         assertEquals("UP", get("/actuator/health").path("status").asString());
         assertEquals("UP", get("/v1/health").path("msg").asString());
         assertEquals("UP", get("/api/v1/health").path("msg").asString());
-        check("GET", LEGACY + "/health", "", "application/json", 404);
+        assertEquals("UP", get(LEGACY + "/health").path("msg").asString());
         for (String prefix : List.of("/v1", "/api/v1", LEGACY)) {
             JsonNode config = get(prefix + "/configs");
             assertTrue(Long.parseLong(config.path("startupTime").asString()) > 0);

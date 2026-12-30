@@ -1485,5 +1485,25 @@
         }
       ]
     },
+    {
+      "name": "Legacy health",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/tictactoe-ws/api/v1/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
   ]
 }
