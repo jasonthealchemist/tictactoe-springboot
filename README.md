@@ -22,7 +22,7 @@ The application also exposes [GET /v1/health](http://localhost:8080/v1/health), 
 
 ## Postman demonstration
 
-Import [postman/postman.json](postman/postman.json) into Postman. Keep the default `baseUrl` of
+Import [postman/postman.json](src/main/resources/tictactoe_postman.json) into Postman. Keep the default `baseUrl` of
 `http://localhost:8080`. Run the 53 requests in order so later requests can reuse the generated IDs.
 For live updates, open the [service page](http://localhost:8080/) before starting the run.
 
