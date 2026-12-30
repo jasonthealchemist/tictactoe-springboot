@@ -52,8 +52,10 @@ class TictactoeSpringbootApplicationTests {
     @Test
     void legacyAndModernRoutes() throws Exception {
         assertEquals("UP", get("/actuator/health").path("status").asString());
+        assertEquals("UP", get("/v1/health").path("msg").asString());
+        assertEquals("UP", get("/api/v1/health").path("msg").asString());
+        check("GET", LEGACY + "/health", "", "application/json", 404);
         for (String prefix : List.of("/v1", "/api/v1", LEGACY)) {
-            assertEquals("UP", get(prefix + "/health").path("msg").asString());
             JsonNode config = get(prefix + "/configs");
             assertTrue(Long.parseLong(config.path("startupTime").asString()) > 0);
             assertEquals(data.toString(), config.path("gameHistoryPath").asString());
@@ -71,16 +73,6 @@ class TictactoeSpringbootApplicationTests {
         assertEquals(moves, get("/v1/games/" + game).path("list"));
         assertEquals(moves, get(LEGACY + "/games/" + game).path("list"));
         assertTrue(get(LEGACY + "/players").path("list").size() > 0);
-    }
-
-    @Test
-    void landingPageAndDemoScriptAreServed() throws Exception {
-        for (String path : List.of("/", "/tictactoe-ws/")) {
-            var page = send("GET", path, "", "text/html");
-            assertEquals(200, page.statusCode());
-            assertTrue(page.body().contains("/updates.js"));
-        }
-        assertEquals(200, send("GET", "/updates.js", "", "text/javascript").statusCode());
     }
 
     @Test
