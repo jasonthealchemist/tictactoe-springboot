@@ -9,4 +9,5 @@ public record GameIdResponse(
         String playerO,
         String datestart,
         int totalMoves,
-        String result) {}
+        String result,
+        String roomCode) {}

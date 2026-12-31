@@ -8,4 +8,5 @@ public record GameSummaryResponse(
         int totalMoves,
         String datestart,
         String opponent,
-        String result) {}
+        String result,
+        String roomCode) {}

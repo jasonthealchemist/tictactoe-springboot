@@ -4,6 +4,7 @@ import com.svi.training.tictactoe_springboot.dto.request.room.RoomRequest;
 import com.svi.training.tictactoe_springboot.dto.response.ApiResponse;
 import com.svi.training.tictactoe_springboot.dto.response.ListResponse;
 import com.svi.training.tictactoe_springboot.dto.response.room.RoomResponse;
+import com.svi.training.tictactoe_springboot.dto.response.room.RoomStateResponse;
 import com.svi.training.tictactoe_springboot.service.RoomService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -30,6 +31,11 @@ public class RoomController {
         return service.getRooms();
     }
 
+    @GetMapping("/{roomid}")
+    public RoomStateResponse getRoom(@PathVariable String roomid) {
+        return service.getRoom(roomid);
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public RoomResponse create(@Valid @RequestBody RoomRequest request) {
@@ -44,5 +50,10 @@ public class RoomController {
     @PostMapping("/{roomid}/leave")
     public ApiResponse leave(@PathVariable String roomid, @Valid @RequestBody RoomRequest request) {
         return service.leave(roomid, request);
+    }
+
+    @PostMapping("/{roomid}/rematch")
+    public RoomResponse rematch(@PathVariable String roomid, @Valid @RequestBody RoomRequest request) {
+        return service.rematch(roomid, request);
     }
 }

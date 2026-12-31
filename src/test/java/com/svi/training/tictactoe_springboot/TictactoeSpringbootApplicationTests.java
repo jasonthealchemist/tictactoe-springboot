@@ -246,6 +246,57 @@ class TictactoeSpringbootApplicationTests {
         assertEquals(2, get("/v1/games/" + game).path("list").size());
     }
 
+    @Test
+    void reactRoomLifecycleAndHistory() throws Exception {
+        String host = register("Host");
+        String guest = register("Guest");
+        var first = Map.of("playerid", host);
+        var second = Map.of("playerid", guest);
+        var room = post(ROOMS, first, 201);
+        String code = room.path("code").asString();
+        assertTrue(code.matches("[A-F0-9]{8}"));
+        String path = ROOMS + "/" + code;
+        String game = post(path.toLowerCase() + "/join", second, 200).path("gameid").asString();
+        assertEquals(0, get(path).path("moves").size());
+        String again = path + "/rematch";
+        post(again, second, 400);
+        String save = "/v1/game/save";
+        post(save, move(game, guest, "X", 0), 400);
+        for (int cell : List.of(0, 3, 1, 4, 2)) {
+            boolean cross = cell < 3;
+            var body = move(game, cross ? host : guest, cross ? "X" : "O", cell);
+            body.remove("playerName");
+            post(save, body, 200);
+        }
+        assertEquals(5, get("/v1/game/" + game).path("list").size());
+        assertEquals(5, get(path).path("moves").size());
+        post(again, Map.of("playerid", id()), 400);
+        post(again, second, 200);
+        assertEquals(game, post(again, second, 200).path("gameid").asString());
+        assertEquals(guest, get(path).path("room").path("readyPlayerId").asString());
+        var next = post(again, first, 200);
+        String nextId = next.path("gameid").asString();
+        assertFalse(game.equals(nextId));
+        assertEquals(guest, next.path("xPlayerId").asString());
+        assertEquals(1, next.path("hostWins").asInt());
+        post(save, move(nextId, host, "X", 0), 400);
+        post(save, move(nextId, guest, "X", 0), 200);
+        post(path + "/leave", first, 200);
+        check("GET", path, "", "application/json", 404);
+        var history = get("/v1/player/" + guest + "/games").path("list");
+        assertEquals(2, history.size());
+        assertEquals(code, history.get(0).path("roomCode").asString());
+        assertEquals(code, history.get(1).path("roomCode").asString());
+    }
+
+    @Test
+    void storageFailureReturnsJson() throws Exception {
+        String game = id();
+        // A directory at the move file path prevents appending even on Windows.
+        Files.createDirectory(data.resolve(game + ".txt"));
+        post("/v1/game/save", move(game, register("Alice"), "X", 0), 500);
+    }
+
     private String play(String x, String o, int... cells) throws Exception {
         String game = id();
         for (int i = 0; i < cells.length; i++) {

@@ -33,7 +33,7 @@ class GameHistory {
                             .map(Player::name)
                             .orElseGet(() -> displayName(move.playerName(), move.symbol()));
                     return new GameMove(move.gameid(), move.playerid(), name,
-                            move.symbol(), move.location(), move.datesave());
+                            move.symbol(), move.location(), move.datesave(), move.roomCode());
                 })
                 .toList();
     }

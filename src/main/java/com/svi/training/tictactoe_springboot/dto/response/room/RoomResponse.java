@@ -7,4 +7,10 @@ public record RoomResponse(
         String hostPlayerId,
         String guestPlayerId,
         String gameid,
-        RoomStatus status) {}
+        RoomStatus status,
+        String code,
+        String xPlayerId,
+        String readyPlayerId,
+        int hostWins,
+        int guestWins,
+        int draws) {}

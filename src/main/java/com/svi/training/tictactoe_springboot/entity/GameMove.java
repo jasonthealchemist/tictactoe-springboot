@@ -8,4 +8,5 @@ public record GameMove(
         String playerName,
         Symbol symbol,
         int location,
-        String datesave) {}
+        String datesave,
+        String roomCode) {}

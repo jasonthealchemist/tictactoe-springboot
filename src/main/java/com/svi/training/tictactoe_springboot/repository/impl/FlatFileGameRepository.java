@@ -52,6 +52,11 @@ public class FlatFileGameRepository implements GameRepository {
                         .encodeToString(move.playerName().getBytes(StandardCharsets.UTF_8));
                 files.append(encoded, String.join("|", move.playerid(), name,
                         move.symbol().name(), Integer.toString(move.location()), move.datesave()));
+            } else if (move.roomCode() != null) {
+                // The existing seven-column format preserves the room after it closes.
+                files.append(root.resolve(move.gameid() + ".txt"), String.join(",",
+                        move.gameid(), move.playerid(), move.playerName(), move.symbol().name(),
+                        Integer.toString(move.location()), move.datesave(), move.roomCode()));
             } else {
                 files.append(root.resolve(move.gameid() + ".txt"), String.join(",",
                         move.gameid(), move.playerid(), move.symbol().name(),
@@ -105,7 +110,7 @@ public class FlatFileGameRepository implements GameRepository {
                 return null;
             }
             return new GameMove(id, Ids.normalize(playerId), name, Symbol.valueOf(fields[index].trim()),
-                    location, fields[index + 2].trim());
+                    location, fields[index + 2].trim(), fields.length == 7 ? fields[6].trim() : null);
         } catch (IllegalArgumentException e) {
             // The original reader skipped malformed rows without losing the rest of the game.
             return null;

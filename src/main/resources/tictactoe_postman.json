@@ -129,7 +129,7 @@
       ]
     },
     {
-      "name": "Register third player",
+      "name": "Register outsider for rejection tests",
       "request": {
         "method": "POST",
         "url": "{{baseUrl}}/v1/players/register",
@@ -373,6 +373,180 @@
             "exec": [
               "pm.test('HTTP 200', function () {",
               "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "React room - move 3",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/game/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameid\":\"{{roomGame}}\",\"playerid\":\"{{playerid}}\",\"symbol\":\"X\",\"location\":3,\"datesave\":\"{{now}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 and expected data', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "React room - move 4",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/game/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameid\":\"{{roomGame}}\",\"playerid\":\"{{playerid2}}\",\"symbol\":\"O\",\"location\":4,\"datesave\":\"{{now}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 and expected data', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "React room - move 5",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/v1/game/save",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameid\":\"{{roomGame}}\",\"playerid\":\"{{playerid}}\",\"symbol\":\"X\",\"location\":6,\"datesave\":\"{{now}}\"}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 and expected data', function () {",
+              "    pm.response.to.have.status(200);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Current board",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/rooms/{{roomid}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 and expected data', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().moves.length).to.eql(5);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "value": "application/json",
+            "key": "Content-Type"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/rooms/{{roomid}}/rematch",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"playerid\":\"{{playerid2}}\"}"
+        }
+      },
+      "name": "Request rematch",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 and expected data', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().readyPlayerId).to.eql(pm.collectionVariables.get('playerid2'));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Accept rematch",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"playerid\":\"{{playerid}}\"}"
+        },
+        "url": "{{baseUrl}}/v1/rooms/{{roomid}}/rematch"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 and expected data', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().gameid).not.to.eql(pm.collectionVariables.get('roomGame'));",
+              "    pm.expect(pm.response.json().hostWins).to.eql(1);",
               "});"
             ]
           }
@@ -1518,6 +1692,48 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 200 with five moves', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().list.length).to.eql(5);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "React player history",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/player/{{playerid}}/games"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 and expected data', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().list.length).to.be.above(0);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "React game details",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v1/game/{{roomGame}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 and expected data', function () {",
               "    pm.response.to.have.status(200);",
               "    pm.expect(pm.response.json().list.length).to.eql(5);",
               "});"

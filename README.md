@@ -22,16 +22,17 @@ The application also exposes [GET /v1/health](http://localhost:8080/v1/health), 
 
 ## Postman demonstration
 
-Import [postman/postman.json](src/main/resources/tictactoe_postman.json) into Postman. Keep the default `baseUrl` of
-`http://localhost:8080`. Run the 53 requests in order so later requests can reuse the generated IDs.
+Import [tictactoe_postman.json](src/main/resources/tictactoe_postman.json) into Postman. Keep the default `baseUrl` of
+`http://localhost:8080`. Run the 61 requests in order so later requests can reuse the generated IDs.
 
 | Requests | What to demonstrate | Expected result |
 | --- | --- | --- |
-| 1–12 | Register players, create and join a room, make moves, then leave | The room changes from `OPEN` to `FULL`. A third player cannot join or play. |
-| 13–15 | Check Actuator, application health, and configuration | Both health checks report `UP`. Configuration shows the storage path and startup time. |
-| 16–28 | Save moves, retrieve history, and try invalid requests | Valid moves return 200. Invalid moves return 400. Unknown players and games return 404. |
-| 29–49 | Complete three games and attempt a move after a win | The summaries show `X WON`, `O WON`, and `DRAW`. The extra move returns 400. |
-| 50–53 | Check pagination and compatibility routes | Page 2 shows `LOST TO Maria`. An invalid page returns 400. Legacy health and game details return 200. |
+| 1–18 | Register players, create and join a room, finish a round, request a rematch, then leave | The room changes from `OPEN` to `FULL`. A third player cannot join or play. |
+| 19–21 | Check Actuator, application health, and configuration | Both health checks report `UP`. Configuration shows the storage path and startup time. |
+| 22–34 | Save moves, retrieve history, and try invalid requests | Valid moves return 200. Invalid moves return 400. Unknown players and games return 404. |
+| 35–55 | Complete three games and attempt a move after a win | The summaries show `X WON`, `O WON`, and `DRAW`. The extra move returns 400. |
+| 56–59 | Check pagination and compatibility routes | Page 2 shows `LOST TO Maria`. An invalid page returns 400. Legacy health and game details return 200. |
+| 60–61 | Load React player history and game details | The first round still has five moves and its room code. |
 
 **Verify persistence.** Copy a completed `gameid` from [GET /v1/games](http://localhost:8080/v1/games).
 Call `GET /v1/games/{gameid}`, restart the application with the same data directory, and repeat
@@ -50,10 +51,14 @@ Player history starts at page 1. Omit `size` to return all games.
 | POST | `/v1/players/register` | 201 | Register a player with `playerid` and `name` |
 | GET | `/v1/players` | 200 | List registered players |
 | GET | `/v1/players/{playerid}/games?page=1&size=10` | 200 | Get newest games first, with opponent, result, and page metadata |
+| GET | `/v1/player/{playerid}/games` | 200 | React history. Omitting page size returns all games. |
+| GET | `/v1/rooms/{roomid}` | 200 | Read a room and its moves by UUID or eight-character code, including an empty board |
 | GET | `/v1/rooms` | 200 | List active rooms |
 | POST | `/v1/rooms` | 201 | Create a room for a registered host |
 | POST | `/v1/rooms/{roomid}/join` | 200 | Join as the guest and obtain the shared `gameid` |
 | POST | `/v1/rooms/{roomid}/leave` | 200 | Close the room and retain game history |
+| POST | `/v1/rooms/{roomid}/rematch` | 200 | Both players must agree. The first requester gets X. |
+| POST | `/v1/game/save` | 200 | React sends gameid, playerid, symbol, location and datesave after registering the player |
 | POST | `/v1/games/save` | 200 | Save one legal move |
 | GET | `/v1/games` | 200 | List games, players, start times, move counts, and results |
 | GET | `/v1/games/{gameid}` or `/v1/game/{gameid}` | 200 | Read moves in ascending `datesave` order |
@@ -126,20 +131,24 @@ allowed origins. Set environment variables before starting the service to overri
 | `TICTACTOE_CORS_ORIGINS` | `http://localhost:5500,http://127.0.0.1:5500` | Allowed browser origins for HTTP and WebSocket |
 
 Spring MVC and `jakarta.*` validation replace the original JAX-RS and `javax.*` APIs.
-Existing clients can use `/tictactoe-ws/api/v1` or `/api/v1` in place of `/v1`.
+For the original player, config, health and game endpoints, existing clients can use `/tictactoe-ws/api/v1` or `/api/v1` in place of `/v1`.
 These legacy routes return 200 on registration, accept moves without `playerName`, and use the
 original defaults for malformed pagination parameters.
 
 Player profiles use `<playerid>.profile`, history indexes use `<playerid>.txt`, and moves use
 `<gameid>.txt`. The reader supports five-, six-, and seven-field Payara rows and the earlier
-Spring Boot `players/` and `games/` folders. Rooms live in `rooms/`. Use a working copy of legacy
+Spring Boot `players/` and `games/` folders. Rooms live in `rooms/`. A room move includes its code in column seven so history can group
+rounds even after the room closes. Rematches keep the room and scores and start a new game ID. Use a working copy of legacy
 records and run one application instance per directory. The integration tests use temporary data.
 
 ## WebSocket updates
 
 [WebSocketConfig][ws] uses `@Configuration` and `@EnableWebSocketMessageBroker` to register
 the STOMP endpoint at `/ws`. Subscribe to `/topic/rooms` for the lobby and
-`/topic/games/{gameid}` for saved moves. A browser client can connect to these topics directly.
+`/topic/games/{gameid}` for saved moves. The lobby shows the current list and the board reads
+`GET /v1/rooms/{roomid}` after a notification. Only the two registered participants can play
+using their IDs. A spectator reads the same board without joining. Player IDs identify players
+for this training project and provide no login or authentication.
 
 [tests]: src/test/java/com/svi/training/tictactoe_springboot/TictactoeSpringbootApplicationTests.java
 [source]: src/main/java/com/svi/training/tictactoe_springboot/

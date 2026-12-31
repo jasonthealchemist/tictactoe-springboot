@@ -71,13 +71,13 @@ public class GameServiceImpl implements GameService {
             throw invalidMove();
         }
 
-        validateRoom(gameId, playerId);
+        String roomCode = validateRoom(gameId, playerId, request.symbol());
         validateTurn(games.findMoves(gameId), playerId, request.symbol(), request.location());
 
         var profile = players.findById(playerId);
         String name = profile.map(Player::name)
                 .orElseGet(() -> GameHistory.displayName(request.playerName(), request.symbol()));
-        GameMove move = GameMapper.toEntity(request, gameId, playerId, name);
+        GameMove move = GameMapper.toEntity(request, gameId, playerId, name, roomCode);
         if (profile.isEmpty() && request.playerName() != null) {
             players.save(PlayerMapper.toEntity(playerId, name));
         }
@@ -87,11 +87,18 @@ public class GameServiceImpl implements GameService {
         return new ApiResponse(SuccessMessage.RECORD_SAVED.getMessage());
     }
 
-    private void validateRoom(String gameId, String playerId) {
-        var room = rooms.findByGameId(gameId);
-        if (rooms.isClosed(gameId) || room.filter(r -> !r.hasPlayer(playerId)).isPresent()) {
+    private String validateRoom(String gameId, String playerId, Symbol symbol) {
+        var room = rooms.findByGameId(gameId).orElse(null);
+        if (rooms.isClosed(gameId)) {
             throw invalidMove();
         }
+        if (room == null) {
+            return null; // Standalone games from the original web service.
+        }
+        if (!room.hasPlayer(playerId) || playerId.equals(room.xPlayerId()) != (symbol == Symbol.X)) {
+            throw invalidMove();
+        }
+        return room.code();
     }
 
     private void validateTurn(List<GameMove> moves, String playerId, Symbol symbol, int location) {

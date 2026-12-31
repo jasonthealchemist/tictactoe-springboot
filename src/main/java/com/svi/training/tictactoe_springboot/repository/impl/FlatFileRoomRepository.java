@@ -36,7 +36,12 @@ public class FlatFileRoomRepository implements RoomRepository {
         String text = String.join("\n",
                 room.hostPlayerId(),
                 Objects.toString(room.guestPlayerId(), ""),
-                Objects.toString(room.gameid(), ""));
+                Objects.toString(room.gameid(), ""),
+                room.xPlayerId(),
+                Objects.toString(room.readyPlayerId(), ""),
+                Integer.toString(room.hostWins()),
+                Integer.toString(room.guestWins()),
+                Integer.toString(room.draws()));
 
         try {
             Files.createDirectories(root);
@@ -60,7 +65,13 @@ public class FlatFileRoomRepository implements RoomRepository {
                             id,
                             fields.get(0),
                             fields.size() > 1 && !fields.get(1).isBlank() ? fields.get(1) : null,
-                            fields.size() > 2 && !fields.get(2).isBlank() ? fields.get(2) : null));
+                            fields.size() > 2 && !fields.get(2).isBlank() ? fields.get(2) : null,
+                            // Three-line rooms created before rematches always started with the host.
+                            fields.size() > 3 ? fields.get(3) : fields.getFirst(),
+                            fields.size() > 4 && !fields.get(4).isBlank() ? fields.get(4) : null,
+                            fields.size() > 5 ? Integer.parseInt(fields.get(5)) : 0,
+                            fields.size() > 6 ? Integer.parseInt(fields.get(6)) : 0,
+                            fields.size() > 7 ? Integer.parseInt(fields.get(7)) : 0));
         } catch (IOException e) {
             throw new IllegalStateException("Could not read room", e);
         }

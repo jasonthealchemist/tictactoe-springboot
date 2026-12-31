@@ -6,6 +6,7 @@ import com.svi.training.tictactoe_springboot.dto.response.ListResponse;
 import com.svi.training.tictactoe_springboot.dto.response.game.GameIdResponse;
 import com.svi.training.tictactoe_springboot.dto.response.game.GameMoveResponse;
 import com.svi.training.tictactoe_springboot.service.GameService;
+import jakarta.validation.Valid;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,6 +21,12 @@ public class GameController {
 
     public GameController(GameService service) {
         this.service = service;
+    }
+
+    // The React client registers the name once and sends the original five move fields.
+    @PostMapping("/v1/game/save")
+    public ApiResponse saveGameMove(@Valid @RequestBody SaveMoveRequest request) {
+        return service.saveMove(request);
     }
 
     @PostMapping("/v1/games/save")

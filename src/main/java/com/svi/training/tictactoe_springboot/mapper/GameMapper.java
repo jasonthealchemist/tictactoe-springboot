@@ -17,14 +17,16 @@ public final class GameMapper {
 
     private GameMapper() {}
 
-    public static GameMove toEntity(SaveMoveRequest request, String gameId, String playerId, String playerName) {
+    public static GameMove toEntity(SaveMoveRequest request, String gameId, String playerId,
+                                    String playerName, String roomCode) {
         return new GameMove(
                 gameId,
                 playerId,
                 playerName,
                 request.symbol(),
                 request.location(),
-                request.datesave());
+                request.datesave(),
+                roomCode);
     }
 
     public static GameMoveResponse toResponse(GameMove move) {
@@ -44,7 +46,7 @@ public final class GameMapper {
         }
         return new GameIdResponse(id, List.copyOf(players.values()),
                 nameFor(moves, Symbol.X), nameFor(moves, Symbol.O),
-                startTime(moves), moves.size(), GameRules.result(moves).description());
+                startTime(moves), moves.size(), GameRules.result(moves).description(), roomCode(moves));
     }
 
     public static GameSummaryResponse toSummary(String id, int number, String playerId, List<GameMove> moves) {
@@ -59,7 +61,12 @@ public final class GameMapper {
         GameResult result = GameRules.result(moves);
         return new GameSummaryResponse(id, number, nameFor(moves, Symbol.X), nameFor(moves, Symbol.O),
                 moves.size(), startTime(moves), opponent,
-                own == null ? result.description() : result.forPlayer(own, opponent));
+                own == null ? result.description() : result.forPlayer(own, opponent), roomCode(moves));
+    }
+
+    private static String roomCode(List<GameMove> moves) {
+        return moves.stream().map(GameMove::roomCode).filter(code -> code != null && !code.isBlank())
+                .findFirst().orElse(null);
     }
 
     private static String startTime(List<GameMove> moves) {

@@ -37,7 +37,7 @@ public class PlayerController {
         return service.register(request);
     }
 
-    @GetMapping("/v1/players/{playerid}/games")
+    @GetMapping({"/v1/player/{playerid}/games", "/v1/players/{playerid}/games"})
     public PageResponse<GameSummaryResponse> getGames(
             @PathVariable String playerid,
             @RequestParam(defaultValue = "1") int page,
