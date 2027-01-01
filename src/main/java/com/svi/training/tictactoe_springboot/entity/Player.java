@@ -1,3 +1,5 @@
 package com.svi.training.tictactoe_springboot.entity;
 
-public record Player(String playerid, String name) {}
+import java.util.UUID;
+
+public record Player(UUID playerid, String name) {}

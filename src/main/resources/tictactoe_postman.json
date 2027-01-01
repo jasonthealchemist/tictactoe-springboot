@@ -629,7 +629,7 @@
       ]
     },
     {
-      "name": "Config",
+      "name": "Players with saved games",
       "request": {
         "method": "GET",
         "header": [
@@ -638,7 +638,7 @@
             "value": "application/json"
           }
         ],
-        "url": "{{baseUrl}}/v1/configs"
+        "url": "{{baseUrl}}/v1/players?withGames=true"
       },
       "event": [
         {
@@ -646,7 +646,13 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('200 with config', function () { pm.response.to.have.status(200); var b = pm.response.json(); pm.expect(b.gameHistoryPath).to.be.a('string'); pm.expect(b.startupTime).to.be.a('string'); });"
+              "pm.test('History lists participants and skips the spectator', function () {",
+              "    pm.response.to.have.status(200);",
+              "    const ids = pm.response.json().list.map(p => p.playerid);",
+              "    pm.expect(ids).to.include(pm.collectionVariables.get('playerid'));",
+              "    pm.expect(ids).to.include(pm.collectionVariables.get('playerid2'));",
+              "    pm.expect(ids).not.to.include(pm.collectionVariables.get('playerid3'));",
+              "});"
             ]
           }
         }

@@ -16,10 +16,10 @@ public final class Ids {
         return value != null && ID.matcher(value).matches();
     }
 
-    public static String normalize(String value) {
+    public static UUID parse(String value) {
         if (!isValid(value)) {
             throw new InvalidRequestException(ErrorMessage.INVALID_REQUEST.getMessage());
         }
-        return UUID.fromString(value).toString();
+        return UUID.fromString(value);
     }
 }

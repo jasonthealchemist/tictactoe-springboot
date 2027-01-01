@@ -10,12 +10,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
+import java.util.UUID;
 
 @Repository
 class RecordFiles implements RecordFileRepository {
 
     @Override
-    public List<String> ids(Path folder, String extension) throws IOException {
+    public List<UUID> ids(Path folder, String extension) throws IOException {
         if (!Files.isDirectory(folder)) {
             return List.of();
         }
@@ -26,6 +27,7 @@ class RecordFiles implements RecordFileRepository {
                     .map(name -> name.substring(0, name.length() - extension.length()))
                     .filter(Ids::isValid)
                     .sorted()
+                    .map(UUID::fromString)
                     .toList();
         }
     }

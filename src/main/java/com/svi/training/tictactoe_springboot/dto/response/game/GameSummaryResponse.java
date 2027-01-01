@@ -1,7 +1,9 @@
 package com.svi.training.tictactoe_springboot.dto.response.game;
 
+import java.util.UUID;
+
 public record GameSummaryResponse(
-        String gameid,
+        UUID gameid,
         int gameNumber,
         String playerX,
         String playerO,

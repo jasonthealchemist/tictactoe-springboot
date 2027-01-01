@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.UUID;
+
 @RestController
 @RequestMapping({"/api/v1", "/tictactoe-ws/api/v1"})
 public class LegacyController {
@@ -35,7 +37,7 @@ public class LegacyController {
 
     @GetMapping("/players/{playerid}/games")
     public PageResponse<GameSummaryResponse> getGames(
-            @PathVariable String playerid,
+            @PathVariable UUID playerid,
             @RequestParam(defaultValue = "1") String page,
             @RequestParam(defaultValue = "0") String size) {
         return players.getLegacyGames(playerid, page, size);

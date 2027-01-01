@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Stream;
 
 @Repository
@@ -42,7 +43,7 @@ public class FlatFilePlayerRepository implements PlayerRepository {
     }
 
     @Override
-    public synchronized Optional<Player> findById(String id) {
+    public synchronized Optional<Player> findById(UUID id) {
         Path profile = root.resolve(id + ".profile");
         Path encoded = bootProfiles.resolve(id + ".txt");
         try {
@@ -77,7 +78,7 @@ public class FlatFilePlayerRepository implements PlayerRepository {
     }
 
     @Override
-    public synchronized List<String> findGameIds(String playerid) {
+    public synchronized List<UUID> findGameIds(UUID playerid) {
         Path file = root.resolve(playerid + ".txt");
         try {
             if (!Files.isRegularFile(file) || files.isGame(file)) {
@@ -86,7 +87,7 @@ public class FlatFilePlayerRepository implements PlayerRepository {
             try (var lines = Files.lines(file)) {
                 return lines.map(String::trim)
                         .filter(Ids::isValid)
-                        .map(Ids::normalize)
+                        .map(UUID::fromString)
                         .distinct()
                         .toList();
             }
@@ -96,10 +97,10 @@ public class FlatFilePlayerRepository implements PlayerRepository {
     }
 
     @Override
-    public synchronized void addGameIfAbsent(String playerid, String gameid) {
+    public synchronized void addGameIfAbsent(UUID playerid, UUID gameid) {
         if (!findGameIds(playerid).contains(gameid)) {
             try {
-                files.append(root.resolve(playerid + ".txt"), gameid);
+                files.append(root.resolve(playerid + ".txt"), gameid.toString());
             } catch (IOException e) {
                 throw new IllegalStateException("Could not update player history", e);
             }

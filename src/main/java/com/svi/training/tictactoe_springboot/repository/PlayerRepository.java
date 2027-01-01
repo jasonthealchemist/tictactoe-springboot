@@ -4,16 +4,17 @@ import com.svi.training.tictactoe_springboot.entity.Player;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 public interface PlayerRepository {
 
     void save(Player player);
 
-    Optional<Player> findById(String playerid);
+    Optional<Player> findById(UUID playerid);
 
     List<Player> findAll();
 
-    List<String> findGameIds(String playerid);
+    List<UUID> findGameIds(UUID playerid);
 
-    void addGameIfAbsent(String playerid, String gameid);
+    void addGameIfAbsent(UUID playerid, UUID gameid);
 }

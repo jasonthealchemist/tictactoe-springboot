@@ -4,6 +4,7 @@ import com.svi.training.tictactoe_springboot.dto.request.player.RegisterPlayerRe
 import com.svi.training.tictactoe_springboot.dto.response.ApiResponse;
 import com.svi.training.tictactoe_springboot.dto.response.ListResponse;
 import com.svi.training.tictactoe_springboot.dto.response.game.GameSummaryResponse;
+import com.svi.training.tictactoe_springboot.dto.response.player.HistoryPlayerResponse;
 import com.svi.training.tictactoe_springboot.dto.response.player.MetadataResponse;
 import com.svi.training.tictactoe_springboot.dto.response.player.PageResponse;
 import com.svi.training.tictactoe_springboot.dto.response.player.PlayerResponse;
@@ -17,12 +18,13 @@ import com.svi.training.tictactoe_springboot.mapper.PlayerMapper;
 import com.svi.training.tictactoe_springboot.repository.GameRepository;
 import com.svi.training.tictactoe_springboot.repository.PlayerRepository;
 import com.svi.training.tictactoe_springboot.service.PlayerService;
-import com.svi.training.tictactoe_springboot.util.Ids;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class PlayerServiceImpl implements PlayerService {
@@ -56,7 +58,29 @@ public class PlayerServiceImpl implements PlayerService {
     }
 
     @Override
-    public PageResponse<GameSummaryResponse> getLegacyGames(String id, String page, String size) {
+    public ListResponse<HistoryPlayerResponse> getHistoryPlayers() {
+        List<HistoryPlayerResponse> result = new ArrayList<>();
+        for (Player player : players.findAll()) {
+            var ids = players.findGameIds(player.playerid());
+            if (ids.isEmpty()) {
+                ids = games.findUnindexedGames(player.playerid());
+            }
+            // Use the newest available game to distinguish profiles sharing a display name.
+            for (UUID id : ids.reversed()) {
+                var moves = games.findMoves(id);
+                if (!moves.isEmpty()) {
+                    result.add(new HistoryPlayerResponse(player.playerid(), player.name(),
+                            moves.getFirst().datesave()));
+                    break;
+                }
+            }
+        }
+        result.sort(Comparator.comparing(HistoryPlayerResponse::gameDate).reversed());
+        return new ListResponse<>(result, SuccessMessage.RECORDS_FOUND.getMessage());
+    }
+
+    @Override
+    public PageResponse<GameSummaryResponse> getLegacyGames(UUID id, String page, String size) {
         // Payara treated invalid pagination values as defaults.
         var result = getGames(id, legacyNumber(page, 1), legacyNumber(size, 0));
         if (result.metadata().total() == 0) {
@@ -74,8 +98,7 @@ public class PlayerServiceImpl implements PlayerService {
     }
 
     @Override
-    public PageResponse<GameSummaryResponse> getGames(String id, int page, int requestedSize) {
-        String playerId = Ids.normalize(id);
+    public PageResponse<GameSummaryResponse> getGames(UUID playerId, int page, int requestedSize) {
         if (page < 1 || requestedSize < 0) {
             throw new InvalidRequestException(ErrorMessage.INVALID_REQUEST.getMessage());
         }
@@ -86,7 +109,7 @@ public class PlayerServiceImpl implements PlayerService {
             throw new RecordNotFoundException(ErrorMessage.NOT_FOUND.getMessage());
         }
 
-        List<String> newestFirst = new ArrayList<>(ids).reversed();
+        List<UUID> newestFirst = new ArrayList<>(ids).reversed();
         int total = newestFirst.size();
         int size = requestedSize == 0 ? total : requestedSize;
         int totalPages = size == 0 ? 0 : Math.ceilDiv(total, size);
@@ -94,7 +117,7 @@ public class PlayerServiceImpl implements PlayerService {
         int to = from + Math.min(size, total - from);
         List<GameSummaryResponse> results = new ArrayList<>();
         for (int i = from; i < to; i++) {
-            String gameId = newestFirst.get(i);
+            UUID gameId = newestFirst.get(i);
             results.add(GameMapper.toSummary(gameId, total - i, playerId, history.read(gameId)));
         }
 

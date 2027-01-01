@@ -12,16 +12,16 @@ import com.svi.training.tictactoe_springboot.util.GameRules;
 
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.UUID;
 
 public final class GameMapper {
 
     private GameMapper() {}
 
-    public static GameMove toEntity(SaveMoveRequest request, String gameId, String playerId,
-                                    String playerName, String roomCode) {
+    public static GameMove toEntity(SaveMoveRequest request, String playerName, String roomCode) {
         return new GameMove(
-                gameId,
-                playerId,
+                request.gameid(),
+                request.playerid(),
                 playerName,
                 request.symbol(),
                 request.location(),
@@ -39,8 +39,8 @@ public final class GameMapper {
                 move.datesave());
     }
 
-    public static GameIdResponse toGame(String id, List<GameMove> moves) {
-        var players = new LinkedHashMap<String, PlayerOptionResponse>();
+    public static GameIdResponse toGame(UUID id, List<GameMove> moves) {
+        var players = new LinkedHashMap<UUID, PlayerOptionResponse>();
         for (GameMove move : moves) {
             players.putIfAbsent(move.playerid(), new PlayerOptionResponse(move.playerid(), move.playerName()));
         }
@@ -49,7 +49,7 @@ public final class GameMapper {
                 startTime(moves), moves.size(), GameRules.result(moves).description(), roomCode(moves));
     }
 
-    public static GameSummaryResponse toSummary(String id, int number, String playerId, List<GameMove> moves) {
+    public static GameSummaryResponse toSummary(UUID id, int number, UUID playerId, List<GameMove> moves) {
         Symbol own = moves.stream()
                 .filter(move -> move.playerid().equals(playerId))
                 .map(GameMove::symbol)

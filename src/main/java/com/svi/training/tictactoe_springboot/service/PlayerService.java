@@ -4,8 +4,11 @@ import com.svi.training.tictactoe_springboot.dto.request.player.RegisterPlayerRe
 import com.svi.training.tictactoe_springboot.dto.response.ApiResponse;
 import com.svi.training.tictactoe_springboot.dto.response.ListResponse;
 import com.svi.training.tictactoe_springboot.dto.response.game.GameSummaryResponse;
+import com.svi.training.tictactoe_springboot.dto.response.player.HistoryPlayerResponse;
 import com.svi.training.tictactoe_springboot.dto.response.player.PageResponse;
 import com.svi.training.tictactoe_springboot.dto.response.player.PlayerResponse;
+
+import java.util.UUID;
 
 public interface PlayerService {
 
@@ -13,7 +16,9 @@ public interface PlayerService {
 
     ListResponse<PlayerResponse> getPlayers();
 
-    PageResponse<GameSummaryResponse> getGames(String playerid, int page, int size);
+    ListResponse<HistoryPlayerResponse> getHistoryPlayers();
 
-    PageResponse<GameSummaryResponse> getLegacyGames(String playerid, String page, String size);
+    PageResponse<GameSummaryResponse> getGames(UUID playerid, int page, int size);
+
+    PageResponse<GameSummaryResponse> getLegacyGames(UUID playerid, String page, String size);
 }

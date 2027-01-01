@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 
 @Repository
 public class FlatFileRoomRepository implements RoomRepository {
@@ -27,17 +28,17 @@ public class FlatFileRoomRepository implements RoomRepository {
         root = Path.of(dataDirectory).resolve("rooms");
     }
 
-    private Path file(String id) {
+    private Path file(UUID id) {
         return root.resolve(id + ".txt");
     }
 
     @Override
     public synchronized void save(Room room) {
         String text = String.join("\n",
-                room.hostPlayerId(),
+                room.hostPlayerId().toString(),
                 Objects.toString(room.guestPlayerId(), ""),
                 Objects.toString(room.gameid(), ""),
-                room.xPlayerId(),
+                room.xPlayerId().toString(),
                 Objects.toString(room.readyPlayerId(), ""),
                 Integer.toString(room.hostWins()),
                 Integer.toString(room.guestWins()),
@@ -52,7 +53,7 @@ public class FlatFileRoomRepository implements RoomRepository {
     }
 
     @Override
-    public synchronized Optional<Room> findById(String id) {
+    public synchronized Optional<Room> findById(UUID id) {
         try {
             if (!Files.exists(file(id))) {
                 return Optional.empty();
@@ -63,18 +64,23 @@ public class FlatFileRoomRepository implements RoomRepository {
                     ? Optional.empty()
                     : Optional.of(new Room(
                             id,
-                            fields.get(0),
-                            fields.size() > 1 && !fields.get(1).isBlank() ? fields.get(1) : null,
-                            fields.size() > 2 && !fields.get(2).isBlank() ? fields.get(2) : null,
+                            UUID.fromString(fields.getFirst()),
+                            optionalId(fields, 1),
+                            optionalId(fields, 2),
                             // Three-line rooms created before rematches always started with the host.
-                            fields.size() > 3 ? fields.get(3) : fields.getFirst(),
-                            fields.size() > 4 && !fields.get(4).isBlank() ? fields.get(4) : null,
+                            UUID.fromString(fields.size() > 3 ? fields.get(3) : fields.getFirst()),
+                            optionalId(fields, 4),
                             fields.size() > 5 ? Integer.parseInt(fields.get(5)) : 0,
                             fields.size() > 6 ? Integer.parseInt(fields.get(6)) : 0,
                             fields.size() > 7 ? Integer.parseInt(fields.get(7)) : 0));
         } catch (IOException e) {
             throw new IllegalStateException("Could not read room", e);
         }
+    }
+
+    private static UUID optionalId(List<String> fields, int index) {
+        return fields.size() > index && !fields.get(index).isBlank()
+                ? UUID.fromString(fields.get(index)) : null;
     }
 
     @Override
@@ -90,12 +96,12 @@ public class FlatFileRoomRepository implements RoomRepository {
     }
 
     @Override
-    public synchronized Optional<Room> findByGameId(String gameid) {
+    public synchronized Optional<Room> findByGameId(UUID gameid) {
         return findAll().stream().filter(room -> gameid.equals(room.gameid())).findFirst();
     }
 
     @Override
-    public synchronized boolean isClosed(String gameid) {
+    public synchronized boolean isClosed(UUID gameid) {
         return Files.isRegularFile(root.resolve(gameid + ".closed"));
     }
 

@@ -6,11 +6,13 @@ import com.svi.training.tictactoe_springboot.dto.response.ListResponse;
 import com.svi.training.tictactoe_springboot.dto.response.game.GameIdResponse;
 import com.svi.training.tictactoe_springboot.dto.response.game.GameMoveResponse;
 
+import java.util.UUID;
+
 public interface GameService {
 
     ApiResponse saveMove(SaveMoveRequest request);
 
-    ListResponse<GameMoveResponse> getGame(String gameid);
+    ListResponse<GameMoveResponse> getGame(UUID gameid);
 
     ListResponse<GameIdResponse> getAllGames();
 }

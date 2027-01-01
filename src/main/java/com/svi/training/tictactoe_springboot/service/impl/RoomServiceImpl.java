@@ -24,6 +24,7 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class RoomServiceImpl implements RoomService {
@@ -52,7 +53,7 @@ public class RoomServiceImpl implements RoomService {
 
     @Override
     public synchronized RoomResponse create(RoomRequest request) {
-        String host = registeredPlayer(request);
+        UUID host = registeredPlayer(request);
         var activeCodes = rooms.findAll().stream().map(Room::code).toList();
         Room room = RoomMapper.create(host);
         while (activeCodes.contains(room.code())) {
@@ -64,7 +65,7 @@ public class RoomServiceImpl implements RoomService {
     @Override
     public synchronized RoomResponse join(String id, RoomRequest request) {
         Room room = requireRoom(id);
-        String guest = registeredPlayer(request);
+        UUID guest = registeredPlayer(request);
         if (room.guestPlayerId() != null || room.hostPlayerId().equals(guest)) {
             throw new InvalidRequestException(ErrorMessage.INVALID_REQUEST.getMessage());
         }
@@ -74,7 +75,7 @@ public class RoomServiceImpl implements RoomService {
     @Override
     public synchronized ApiResponse leave(String id, RoomRequest request) {
         Room room = requireRoom(id);
-        String playerId = Ids.normalize(request.playerid());
+        UUID playerId = request.playerid();
         if (!room.hasPlayer(playerId)) {
             throw new InvalidRequestException(ErrorMessage.INVALID_REQUEST.getMessage());
         }
@@ -86,7 +87,7 @@ public class RoomServiceImpl implements RoomService {
     @Override
     public synchronized RoomResponse rematch(String id, RoomRequest request) {
         Room room = requireRoom(id);
-        String playerId = Ids.normalize(request.playerid());
+        UUID playerId = request.playerid();
         if (room.gameid() == null || !room.hasPlayer(playerId)) {
             throw new InvalidRequestException(ErrorMessage.INVALID_REQUEST.getMessage());
         }
@@ -98,7 +99,7 @@ public class RoomServiceImpl implements RoomService {
         if (room.readyPlayerId() == null || playerId.equals(room.readyPlayerId())) {
             return saveAndPublish(RoomMapper.waiting(room, playerId));
         }
-        String winner = switch (result) {
+        UUID winner = switch (result) {
             case X_WON -> room.xPlayerId();
             case O_WON -> room.hostPlayerId().equals(room.xPlayerId())
                     ? room.guestPlayerId() : room.hostPlayerId();
@@ -125,12 +126,12 @@ public class RoomServiceImpl implements RoomService {
             return rooms.findAll().stream().filter(room -> room.code().equalsIgnoreCase(id))
                     .findFirst().orElseThrow(() -> new RecordNotFoundException(ErrorMessage.NOT_FOUND.getMessage()));
         }
-        return rooms.findById(Ids.normalize(id))
+        return rooms.findById(Ids.parse(id))
                 .orElseThrow(() -> new RecordNotFoundException(ErrorMessage.NOT_FOUND.getMessage()));
     }
 
-    private String registeredPlayer(RoomRequest request) {
-        String id = Ids.normalize(request.playerid());
+    private UUID registeredPlayer(RoomRequest request) {
+        UUID id = request.playerid();
         return players.findById(id)
                 .orElseThrow(() -> new RecordNotFoundException(ErrorMessage.NOT_FOUND.getMessage()))
                 .playerid();

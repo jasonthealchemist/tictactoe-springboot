@@ -2,15 +2,17 @@ package com.svi.training.tictactoe_springboot.dto.response.room;
 
 import com.svi.training.tictactoe_springboot.enums.RoomStatus;
 
+import java.util.UUID;
+
 public record RoomResponse(
-        String roomid,
-        String hostPlayerId,
-        String guestPlayerId,
-        String gameid,
+        UUID roomid,
+        UUID hostPlayerId,
+        UUID guestPlayerId,
+        UUID gameid,
         RoomStatus status,
         String code,
-        String xPlayerId,
-        String readyPlayerId,
+        UUID xPlayerId,
+        UUID readyPlayerId,
         int hostWins,
         int guestWins,
         int draws) {}

@@ -17,6 +17,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.TreeSet;
+import java.util.UUID;
 
 @Repository
 public class FlatFileGameRepository implements GameRepository {
@@ -34,7 +35,7 @@ public class FlatFileGameRepository implements GameRepository {
     }
 
     @Override
-    public synchronized boolean exists(String id) {
+    public synchronized boolean exists(UUID id) {
         try {
             return Files.isRegularFile(bootGames.resolve(id + ".txt"))
                     || files.isGame(root.resolve(id + ".txt"));
@@ -50,16 +51,16 @@ public class FlatFileGameRepository implements GameRepository {
             if (Files.isRegularFile(encoded)) {
                 String name = Base64.getUrlEncoder().withoutPadding()
                         .encodeToString(move.playerName().getBytes(StandardCharsets.UTF_8));
-                files.append(encoded, String.join("|", move.playerid(), name,
+                files.append(encoded, String.join("|", move.playerid().toString(), name,
                         move.symbol().name(), Integer.toString(move.location()), move.datesave()));
             } else if (move.roomCode() != null) {
                 // The existing seven-column format preserves the room after it closes.
                 files.append(root.resolve(move.gameid() + ".txt"), String.join(",",
-                        move.gameid(), move.playerid(), move.playerName(), move.symbol().name(),
+                        move.gameid().toString(), move.playerid().toString(), move.playerName(), move.symbol().name(),
                         Integer.toString(move.location()), move.datesave(), move.roomCode()));
             } else {
                 files.append(root.resolve(move.gameid() + ".txt"), String.join(",",
-                        move.gameid(), move.playerid(), move.symbol().name(),
+                        move.gameid().toString(), move.playerid().toString(), move.symbol().name(),
                         Integer.toString(move.location()), move.datesave()));
             }
         } catch (IOException e) {
@@ -68,7 +69,7 @@ public class FlatFileGameRepository implements GameRepository {
     }
 
     @Override
-    public synchronized List<GameMove> findMoves(String id) {
+    public synchronized List<GameMove> findMoves(UUID id) {
         Path encoded = bootGames.resolve(id + ".txt");
         boolean boot = Files.isRegularFile(encoded);
         Path file = boot ? encoded : root.resolve(id + ".txt");
@@ -85,12 +86,12 @@ public class FlatFileGameRepository implements GameRepository {
         }
     }
 
-    private GameMove parse(String id, String line, boolean boot) {
+    private GameMove parse(UUID id, String line, boolean boot) {
         String[] fields = line.split(boot ? "\\|" : ",", -1);
         if (boot && fields.length != 5) {
             return null;
         }
-        if (!boot && (fields.length < 5 || fields.length > 7 || !id.equalsIgnoreCase(fields[0].trim()))) {
+        if (!boot && (fields.length < 5 || fields.length > 7 || !id.toString().equalsIgnoreCase(fields[0].trim()))) {
             return null;
         }
 
@@ -109,7 +110,7 @@ public class FlatFileGameRepository implements GameRepository {
             if (location < 0 || location > 8) {
                 return null;
             }
-            return new GameMove(id, Ids.normalize(playerId), name, Symbol.valueOf(fields[index].trim()),
+            return new GameMove(id, UUID.fromString(playerId), name, Symbol.valueOf(fields[index].trim()),
                     location, fields[index + 2].trim(), fields.length == 7 ? fields[6].trim() : null);
         } catch (IllegalArgumentException e) {
             // The original reader skipped malformed rows without losing the rest of the game.
@@ -118,10 +119,11 @@ public class FlatFileGameRepository implements GameRepository {
     }
 
     @Override
-    public synchronized List<String> findAllGameIds() {
+    public synchronized List<UUID> findAllGameIds() {
         try {
-            var ids = new TreeSet<>(files.ids(bootGames, ".txt"));
-            for (String id : files.ids(root, ".txt")) {
+            var ids = new TreeSet<>(Comparator.comparing(UUID::toString));
+            ids.addAll(files.ids(bootGames, ".txt"));
+            for (UUID id : files.ids(root, ".txt")) {
                 if (files.isGame(root.resolve(id + ".txt"))) {
                     ids.add(id);
                 }
@@ -133,7 +135,7 @@ public class FlatFileGameRepository implements GameRepository {
     }
 
     @Override
-    public synchronized List<String> findUnindexedGames(String playerid) {
+    public synchronized List<UUID> findUnindexedGames(UUID playerid) {
         // The earlier Spring Boot layout had no player index.
         try {
             return files.ids(bootGames, ".txt").stream()

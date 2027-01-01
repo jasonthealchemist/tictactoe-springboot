@@ -4,6 +4,7 @@ import com.svi.training.tictactoe_springboot.dto.request.player.RegisterPlayerRe
 import com.svi.training.tictactoe_springboot.dto.response.ApiResponse;
 import com.svi.training.tictactoe_springboot.dto.response.ListResponse;
 import com.svi.training.tictactoe_springboot.dto.response.game.GameSummaryResponse;
+import com.svi.training.tictactoe_springboot.dto.response.player.HistoryPlayerResponse;
 import com.svi.training.tictactoe_springboot.dto.response.player.PageResponse;
 import com.svi.training.tictactoe_springboot.dto.response.player.PlayerResponse;
 import com.svi.training.tictactoe_springboot.service.PlayerService;
@@ -16,6 +17,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.UUID;
 
 @RestController
 public class PlayerController {
@@ -31,6 +34,11 @@ public class PlayerController {
         return service.getPlayers();
     }
 
+    @GetMapping(value = "/v1/players", params = "withGames=true")
+    public ListResponse<HistoryPlayerResponse> getHistoryPlayers() {
+        return service.getHistoryPlayers();
+    }
+
     @PostMapping("/v1/players/register")
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse register(@Valid @RequestBody RegisterPlayerRequest request) {
@@ -39,7 +47,7 @@ public class PlayerController {
 
     @GetMapping({"/v1/player/{playerid}/games", "/v1/players/{playerid}/games"})
     public PageResponse<GameSummaryResponse> getGames(
-            @PathVariable String playerid,
+            @PathVariable UUID playerid,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "0") int size) {
         return service.getGames(playerid, page, size);

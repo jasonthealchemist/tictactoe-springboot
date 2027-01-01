@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.UUID;
+
 @RestController
 public class GameController {
 
@@ -41,7 +43,7 @@ public class GameController {
     }
 
     @GetMapping({"/v1/games/{gameid}", "/api/v1/games/{gameid}", "/tictactoe-ws/api/v1/games/{gameid}"})
-    public ListResponse<GameMoveResponse> getGame(@PathVariable String gameid) {
+    public ListResponse<GameMoveResponse> getGame(@PathVariable UUID gameid) {
         return service.getGame(gameid);
     }
 }

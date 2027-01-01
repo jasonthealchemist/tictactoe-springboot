@@ -1,9 +1,10 @@
 package com.svi.training.tictactoe_springboot.dto.response.game;
 
 import java.util.List;
+import java.util.UUID;
 
 public record GameIdResponse(
-        String gameid,
+        UUID gameid,
         List<PlayerOptionResponse> players,
         String playerX,
         String playerO,

@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 @Component
 class GameHistory {
@@ -24,8 +25,8 @@ class GameHistory {
         this.players = players;
     }
 
-    List<GameMove> read(String gameId) {
-        Map<String, Optional<Player>> profiles = new HashMap<>();
+    List<GameMove> read(UUID gameId) {
+        Map<UUID, Optional<Player>> profiles = new HashMap<>();
         return games.findMoves(gameId).stream()
                 .sorted(Comparator.comparing(GameMove::datesave))
                 .map(move -> {

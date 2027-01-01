@@ -1,8 +1,7 @@
 package com.svi.training.tictactoe_springboot.dto.request.room;
 
-import com.svi.training.tictactoe_springboot.util.ValidationPatterns;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.NotNull;
 
-public record RoomRequest(
-        @NotBlank @Pattern(regexp = ValidationPatterns.UUID) String playerid) {}
+import java.util.UUID;
+
+public record RoomRequest(@NotNull UUID playerid) {}

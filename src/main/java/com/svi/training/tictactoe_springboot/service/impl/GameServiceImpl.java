@@ -20,7 +20,6 @@ import com.svi.training.tictactoe_springboot.repository.PlayerRepository;
 import com.svi.training.tictactoe_springboot.repository.RoomRepository;
 import com.svi.training.tictactoe_springboot.service.GameService;
 import com.svi.training.tictactoe_springboot.util.GameRules;
-import com.svi.training.tictactoe_springboot.util.Ids;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
@@ -29,6 +28,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class GameServiceImpl implements GameService {
@@ -64,8 +64,8 @@ public class GameServiceImpl implements GameService {
             throw invalidMove();
         }
 
-        String gameId = Ids.normalize(request.gameid());
-        String playerId = Ids.normalize(request.playerid());
+        UUID gameId = request.gameid();
+        UUID playerId = request.playerid();
         if (gameId.equals(playerId) || players.findById(gameId).isPresent()
                 || !players.findGameIds(gameId).isEmpty() || games.exists(playerId)) {
             throw invalidMove();
@@ -77,7 +77,7 @@ public class GameServiceImpl implements GameService {
         var profile = players.findById(playerId);
         String name = profile.map(Player::name)
                 .orElseGet(() -> GameHistory.displayName(request.playerName(), request.symbol()));
-        GameMove move = GameMapper.toEntity(request, gameId, playerId, name, roomCode);
+        GameMove move = GameMapper.toEntity(request, name, roomCode);
         if (profile.isEmpty() && request.playerName() != null) {
             players.save(PlayerMapper.toEntity(playerId, name));
         }
@@ -87,7 +87,7 @@ public class GameServiceImpl implements GameService {
         return new ApiResponse(SuccessMessage.RECORD_SAVED.getMessage());
     }
 
-    private String validateRoom(String gameId, String playerId, Symbol symbol) {
+    private String validateRoom(UUID gameId, UUID playerId, Symbol symbol) {
         var room = rooms.findByGameId(gameId).orElse(null);
         if (rooms.isClosed(gameId)) {
             throw invalidMove();
@@ -101,7 +101,7 @@ public class GameServiceImpl implements GameService {
         return room.code();
     }
 
-    private void validateTurn(List<GameMove> moves, String playerId, Symbol symbol, int location) {
+    private void validateTurn(List<GameMove> moves, UUID playerId, Symbol symbol, int location) {
         Symbol expected = moves.size() % 2 == 0 ? Symbol.X : Symbol.O;
         if (expected != symbol || GameRules.result(moves) != GameResult.INCOMPLETE) {
             throw invalidMove();
@@ -120,8 +120,8 @@ public class GameServiceImpl implements GameService {
     }
 
     @Override
-    public ListResponse<GameMoveResponse> getGame(String id) {
-        List<GameMove> moves = history.read(Ids.normalize(id));
+    public ListResponse<GameMoveResponse> getGame(UUID id) {
+        List<GameMove> moves = history.read(id);
         if (moves.isEmpty()) {
             throw new RecordNotFoundException(ErrorMessage.NOT_FOUND.getMessage());
         }

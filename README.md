@@ -28,7 +28,7 @@ Import [tictactoe_postman.json](src/main/resources/tictactoe_postman.json) into 
 | Requests | What to demonstrate | Expected result |
 | --- | --- | --- |
 | 1–18 | Register players, create and join a room, finish a round, request a rematch, then leave | The room changes from `OPEN` to `FULL`. A third player cannot join or play. |
-| 19–21 | Check Actuator, application health, and configuration | Both health checks report `UP`. Configuration shows the storage path and startup time. |
+| 19–21 | Check health and the History player list | Both health checks report `UP`. History lists the two participants and excludes the spectator. |
 | 22–34 | Save moves, retrieve history, and try invalid requests | Valid moves return 200. Invalid moves return 400. Unknown players and games return 404. |
 | 35–55 | Complete three games and attempt a move after a win | The summaries show `X WON`, `O WON`, and `DRAW`. The extra move returns 400. |
 | 56–59 | Check pagination and compatibility routes | Page 2 shows `LOST TO Maria`. An invalid page returns 400. Legacy health and game details return 200. |
@@ -47,7 +47,7 @@ Player history starts at page 1. Omit `size` to return all games.
 | --- | --- | --- | --- |
 | GET | `/actuator/health` | 200 | Check Spring Boot health |
 | GET | `/v1/health` | 200 | Check the application |
-| GET | `/v1/configs` | 200 | Read the absolute storage path and startup time in epoch milliseconds |
+| GET | `/v1/players?withGames=true` | 200 | List profiles with saved games, newest game first |
 | POST | `/v1/players/register` | 201 | Register a player with `playerid` and `name` |
 | GET | `/v1/players` | 200 | List registered players |
 | GET | `/v1/players/{playerid}/games?page=1&size=10` | 200 | Get newest games first, with opponent, result, and page metadata |
@@ -131,9 +131,16 @@ allowed origins. Set environment variables before starting the service to overri
 | `TICTACTOE_CORS_ORIGINS` | `http://localhost:5500,http://127.0.0.1:5500` | Allowed browser origins for HTTP and WebSocket |
 
 Spring MVC and `jakarta.*` validation replace the original JAX-RS and `javax.*` APIs.
-For the original player, config, health and game endpoints, existing clients can use `/tictactoe-ws/api/v1` or `/api/v1` in place of `/v1`.
+For the original player, health and game endpoints, existing clients can use `/tictactoe-ws/api/v1` or `/api/v1` in place of `/v1`.
 These legacy routes return 200 on registration, accept moves without `playerName`, and use the
 original defaults for malformed pagination parameters.
+
+The application no longer serves `/configs` under any prefix. Actuator health hides disk details
+so the server's local paths stay private.
+
+Player, game and room IDs use Java `UUID` values. JSON and files store them in the usual
+hyphenated format. A room lookup also accepts an eight-character code.
+Saving a new name with the same player ID keeps the player's history. Separate IDs can share a name.
 
 Player profiles use `<playerid>.profile`, history indexes use `<playerid>.txt`, and moves use
 `<gameid>.txt`. The reader supports five-, six-, and seven-field Payara rows and the earlier
@@ -145,7 +152,7 @@ records and run one application instance per directory. The integration tests us
 
 [WebSocketConfig][ws] uses `@Configuration` and `@EnableWebSocketMessageBroker` to register
 the STOMP endpoint at `/ws`. Subscribe to `/topic/rooms` for the lobby and
-`/topic/games/{gameid}` for saved moves. The lobby shows the current list and the board reads
+`/topic/games/{gameid}` for saved moves. The React lobby uses the shared room code. The board reads
 `GET /v1/rooms/{roomid}` after a notification. Only the two registered participants can play
 using their IDs. A spectator reads the same board without joining. Player IDs identify players
 for this training project and provide no login or authentication.

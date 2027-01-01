@@ -10,9 +10,11 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import jakarta.validation.groups.Default;
 
+import java.util.UUID;
+
 public record SaveMoveRequest(
-        @NotBlank @Pattern(regexp = ValidationPatterns.UUID) String gameid,
-        @NotBlank @Pattern(regexp = ValidationPatterns.UUID) String playerid,
+        @NotNull UUID gameid,
+        @NotNull UUID playerid,
         @NotBlank(groups = WithName.class) @Size(max = 50)
         @Pattern(regexp = ValidationPatterns.PLAYER_NAME) String playerName,
         @NotNull Symbol symbol,
