@@ -69,8 +69,7 @@ public class PlayerServiceImpl implements PlayerService {
             for (UUID id : ids.reversed()) {
                 var moves = games.findMoves(id);
                 if (!moves.isEmpty()) {
-                    result.add(new HistoryPlayerResponse(player.playerid(), player.name(),
-                            moves.getFirst().datesave()));
+                    result.add(PlayerMapper.toHistoryResponse(player, moves.getFirst().datesave()));
                     break;
                 }
             }

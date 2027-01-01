@@ -14,8 +14,9 @@ Install **JDK 25** and use the included Maven wrapper. Run these commands in Pow
 java -jar target/tictactoe-springboot-0.0.1-SNAPSHOT.jar
 ```
 
-Check that Maven reports Java 25. `package` runs the [integration tests][tests] and builds the JAR.
-Use `.\mvnw.cmd test` to run tests alone or `.\mvnw.cmd spring-boot:run` for development.
+Check that Maven reports Java 25. The `package` command builds the JAR. For development,
+you can start the service directly with `.\mvnw.cmd spring-boot:run`.
+Use the Postman collection below for the checks included in this repository.
 
 Open [Actuator health](http://localhost:8080/actuator/health) and check that `status` is `UP`.
 The application also exposes [GET /v1/health](http://localhost:8080/v1/health), which returns `{"msg":"UP"}`.
@@ -24,6 +25,8 @@ The application also exposes [GET /v1/health](http://localhost:8080/v1/health), 
 
 Import [tictactoe_postman.json](src/main/resources/tictactoe_postman.json) into Postman. Keep the default `baseUrl` of
 `http://localhost:8080`. Run the 61 requests in order so later requests can reuse the generated IDs.
+Each run creates new player IDs. To keep sample games separate, set
+`$env:TICTACTOE_DATA_DIR = './target/demo-data'` in a separate PowerShell window before starting the server.
 
 | Requests | What to demonstrate | Expected result |
 | --- | --- | --- |
@@ -146,18 +149,19 @@ Player profiles use `<playerid>.profile`, history indexes use `<playerid>.txt`, 
 `<gameid>.txt`. The reader supports five-, six-, and seven-field Payara rows and the earlier
 Spring Boot `players/` and `games/` folders. Rooms live in `rooms/`. A room move includes its code in column seven so history can group
 rounds even after the room closes. Rematches keep the room and scores and start a new game ID. Use a working copy of legacy
-records and run one application instance per directory. The integration tests use temporary data.
+records and run one application instance per directory.
 
 ## WebSocket updates
 
 [WebSocketConfig][ws] uses `@Configuration` and `@EnableWebSocketMessageBroker` to register
 the STOMP endpoint at `/ws`. Subscribe to `/topic/rooms` for the lobby and
-`/topic/games/{gameid}` for saved moves. The React lobby uses the shared room code. The board reads
+`/topic/games/{gameid}` for saved moves. The React lobby loads `GET /v1/rooms` and uses
+room broadcasts to show **Join** for open rooms and **Watch** for full rooms.
+Players can also enter a room code. The board reads
 `GET /v1/rooms/{roomid}` after a notification. Only the two registered participants can play
 using their IDs. A spectator reads the same board without joining. Player IDs identify players
 for this training project and provide no login or authentication.
 
-[tests]: src/test/java/com/svi/training/tictactoe_springboot/TictactoeSpringbootApplicationTests.java
 [source]: src/main/java/com/svi/training/tictactoe_springboot/
 [controller]: src/main/java/com/svi/training/tictactoe_springboot/controller/GameController.java
 [request]: src/main/java/com/svi/training/tictactoe_springboot/dto/request/game/SaveMoveRequest.java
